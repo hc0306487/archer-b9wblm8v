@@ -137,7 +137,7 @@ p{line-height:1.65;margin:6px 0}
 <nav id="tabs"><div class="in">
   <button data-t="me" class="on"><b>命</b>내 사주</button>
   <button data-t="today"><b>日</b>오늘 운세</button>
-  <button data-t="year"><b>年</b>올해 운세</button>
+  <button data-t="year"><b>年</b>해마다 운세</button>
   <button data-t="match"><b>緣</b>궁합</button>
   <button data-t="people"><b>人</b>사람들</button>
 </div></nav>
@@ -155,7 +155,7 @@ const KEY = 'saju-people', CUR = 'saju-current';
 let people = [];
 try { people = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { people = []; }
 let curId = localStorage.getItem(CUR);
-let tab = 'me', dayOff = 0, yearSel = null, matchA = null, matchB = null;
+let tab = 'me', dayOff = 0, yearSel = null, yearMode = 'one', matchA = null, matchB = null;
 const save = () => { localStorage.setItem(KEY, JSON.stringify(people)); if (curId) localStorage.setItem(CUR, curId); };
 const cur = () => people.find(p => p.id === curId) || people[0];
 
@@ -309,25 +309,58 @@ function samjae(animal, yb) {
   return k < 3 ? ['들삼재', '눌삼재', '날삼재'][k] : null;
 }
 
-function viewYear(p, r) {
-  const now = new Date();
-  const base = S.sajuYearOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
-  if (yearSel == null) yearSel = base;
-  const yp = S.yearPillarOf(yearSel), ds = r.dayStem;
+function baseYear() { const now = new Date(); return S.sajuYearOf(now.getFullYear(), now.getMonth() + 1, now.getDate()); }
+// 한 해의 운세 정보 (점수·풀이·배지)
+function yearInfo(p, r, year) {
+  const yp = S.yearPillarOf(year), ds = r.dayStem;
   const sip = S.sipsin(ds, yp.s), sipB = S.sipsinBr(ds, yp.b), T = TXT.year[sip];
   const myDayB = r.pillars.day.b, myYearB = r.pillars.year.b;
   const badges = []; let adj = 0;
-  if (S.isChung(yp.b, myDayB)) { badges.push(['변화의 해', 0, '올해의 지지가 내 일지와 부딪혀요(충). 이사, 이직, 관계 변화처럼 움직임이 많을 수 있어요. 변화를 두려워하지 않으면 새 판이 열려요.']); adj -= 6; }
-  if (S.isChung(yp.b, myYearB) && myYearB !== myDayB) { badges.push(['띠와 충', 0, '올해가 내 띠와 마주 보는 해예요. 집안이나 주변 환경에 소소한 변화가 생길 수 있어요.']); adj -= 3; }
-  if (S.isLiuhe(yp.b, myDayB)) { badges.push(['합이 드는 해', 1, '올해의 지지가 내 일지와 합(合)이에요. 좋은 인연이나 협력할 사람이 찾아와요.']); adj += 6; }
-  if (S.isStemHap(yp.s, ds)) { badges.push(['천간합', 1, '올해의 천간이 나와 합을 이뤄요. 마음이 끌리는 일이나 사람이 생겨요.']); adj += 4; }
-  if (S.isSamhap(yp.b, myYearB)) { badges.push(['띠 삼합', 1, '올해가 내 띠와 삼합이라 사람 운과 협력 운이 좋아요.']); adj += 4; }
+  if (S.isChung(yp.b, myDayB)) { badges.push(['변화의 해', 0, '이 해의 지지가 내 일지와 부딪혀요(충). 이사, 이직, 관계 변화처럼 움직임이 많을 수 있어요. 변화를 두려워하지 않으면 새 판이 열려요.']); adj -= 6; }
+  if (S.isChung(yp.b, myYearB) && myYearB !== myDayB) { badges.push(['띠와 충', 0, '내 띠와 마주 보는 해예요. 집안이나 주변 환경에 소소한 변화가 생길 수 있어요.']); adj -= 3; }
+  if (S.isLiuhe(yp.b, myDayB)) { badges.push(['합이 드는 해', 1, '이 해의 지지가 내 일지와 합(合)이에요. 좋은 인연이나 협력할 사람이 찾아와요.']); adj += 6; }
+  if (S.isStemHap(yp.s, ds)) { badges.push(['천간합', 1, '이 해의 천간이 나와 합을 이뤄요. 마음이 끌리는 일이나 사람이 생겨요.']); adj += 4; }
+  if (S.isSamhap(yp.b, myYearB)) { badges.push(['띠 삼합', 1, '내 띠와 삼합인 해라 사람 운과 협력 운이 좋아요.']); adj += 4; }
   if (yp.b === myYearB) { badges.push([`${S.ANIMAL[myYearB]}띠의 해`, 1, '내 띠의 해예요! 나를 드러내기 좋은 해예요.']); }
   const sj = samjae(myYearB, yp.b);
-  if (sj) badges.push([sj, 0, `${S.ANIMAL[myYearB]}띠는 올해 ${sj}예요. 삼재는 9년마다 3년씩 오는 '조심하는 시기'라는 옛 풍습이에요. 무리한 일만 피하면 돼요. 재미로만 봐 주세요!`]);
-  const R = rng(hashStr(yearSel + '|' + JSON.stringify(p)));
+  if (sj) badges.push([sj, 0, `${S.ANIMAL[myYearB]}띠는 이 해가 ${sj}예요. 삼재는 9년마다 3년씩 오는 '조심하는 시기'라는 옛 풍습이에요. 무리한 일만 피하면 돼요. 재미로만 봐 주세요!`]);
+  // 대운이 바뀌는 해 (세는 나이 기준)
+  const age = year - solarOf(p).y + 1;
+  const du = r.daeun.find(d => d.age === age);
+  if (du) badges.push(['대운 바뀜', 1, `${age}세, 10년 흐름이 새로 시작돼요. 앞으로 10년은 '${TXT.daeun[S.sipsin(ds, du.s)]}'예요. 새 출발의 기분으로!`]);
+  const R = rng(hashStr(year + '|' + JSON.stringify(p)));
   const total = clamp(Math.round(TXT.monthScore[sip] + adj + (R() - 0.5) * 8), 40, 98);
+  return { yp, sip, sipB, T, badges, total, R, age };
+}
+const yearLabel = y => { const b = baseYear(); return y === b ? '올해' : y === b + 1 ? '내년' : y === b - 1 ? '작년' : ''; };
 
+function viewFive(p, r) {
+  const b = baseYear(), years = [1, 2, 3, 4, 5].map(i => b + i);
+  const infos = years.map(y => ({ y, ...yearInfo(p, r, y) }));
+  const best = infos.reduce((a, c) => c.total > a.total ? c : a);
+  const chart = `<div style="display:flex;align-items:flex-end;gap:10px;height:150px;padding:8px 4px 0">${infos.map(f =>
+    `<div style="flex:1;text-align:center"><div style="font-weight:800;font-size:14px;margin-bottom:4px">${f.total}</div><div style="height:${Math.round((f.total - 30) * 1.5)}px;border-radius:8px 8px 3px 3px;background:${f === best ? 'var(--red)' : '#d9b77a'}"></div><div style="font-size:12px;margin-top:6px;color:var(--dim)">${f.y}</div></div>`).join('')}</div>`;
+  const cards = infos.map(f => {
+    const first = f.T.s.split(/(?<=요\.)\s/)[0];
+    return `<div class="card" data-act="openYear" data-y="${f.y}" style="cursor:pointer">
+      <div class="score"><div class="ring" style="--p:${f.total};width:64px;height:64px"><div style="width:50px;height:50px;font-size:18px">${f.total}</div></div>
+      <div><h3 style="font-size:18px">${f.y}년 ${gj(f.yp)}년 <span class="muted" style="font-family:var(--font);font-size:13px">${S.ANIMAL[f.yp.b]}의 해${yearLabel(f.y) ? ' · ' + yearLabel(f.y) : ''}</span></h3><b>${f.T.t}</b></div></div>
+      <p>${first}</p>
+      <div>${f.badges.map(([n, g]) => `<span class="badge${g ? ' g' : ''}">${n}</span>`).join('')}</div>
+      <p class="muted" style="margin-bottom:0">눌러서 달마다 흐름 보기 ›</p></div>`;
+  }).join('');
+  return `<div class="card"><h2>앞으로 5년 한눈에 (${years[0]}~${years[4]})</h2>${chart}
+    <p>가장 기운이 좋은 해는 <b style="color:var(--red)">${best.y}년 (${best.T.t})</b>이에요.</p></div>${cards}`;
+}
+
+function viewYear(p, r) {
+  const now = new Date();
+  const base = baseYear();
+  if (yearSel == null) yearSel = base;
+  const seg = `<div class="seg" style="margin-bottom:12px"><button data-act="ymode" data-m="0" class="${yearMode === 'one' && yearSel === base ? 'on' : ''}">올해</button><button data-act="ymode" data-m="1" class="${yearMode === 'one' && yearSel === base + 1 ? 'on' : ''}">내년</button><button data-act="ymode" data-m="5" class="${yearMode === 'five' ? 'on' : ''}">5년 흐름</button></div>`;
+  if (yearMode === 'five') return seg + viewFive(p, r);
+  const { yp, sip, sipB, T, badges, total, R } = yearInfo(p, r, yearSel);
+  const ds = r.dayStem, myDayB = r.pillars.day.b;
   const months = S.monthsOfYear(yearSel);
   const nowM = now.getMonth() + 1, curSY = base;
   const rows = months.map(mp => {
@@ -340,12 +373,12 @@ function viewYear(p, r) {
     return `<div class="mrow${isNow ? ' now' : ''}"><div><b>${mp.solarMonth}월</b><div class="gj muted">${gj(mp)}</div></div><div>${TXT.month[ms]}${extra}</div><div class="sc">${clamp(v, 35, 99)}</div></div>`;
   }).join('');
 
-  return `
+  return seg + `
   <div class="nav"><button data-act="yprev" aria-label="이전 해">‹</button>
-    <div class="mid"><b>${yearSel}년 ${gj(yp)}(${gjH(yp)})년</b><span>${S.ANIMAL[yp.b]}의 해${yearSel === base ? ' · 올해' : yearSel === base + 1 ? ' · 내년' : ''}</span></div>
+    <div class="mid"><b>${yearSel}년 ${gj(yp)}(${gjH(yp)})년</b><span>${S.ANIMAL[yp.b]}의 해${yearLabel(yearSel) ? ' · ' + yearLabel(yearSel) : ''}</span></div>
     <button data-act="ynext" aria-label="다음 해">›</button></div>
   <div class="card"><div class="score"><div class="ring" style="--p:${total}"><div>${total}</div></div>
-    <div><h3>${T.t}</h3><p class="muted" style="margin:0">올해의 기운: ${S.SIPSIN[sip]} · ${S.SIPSIN[sipB]}</p></div></div>
+    <div><h3>${T.t}</h3><p class="muted" style="margin:0">이 해의 기운: ${S.SIPSIN[sip]} · ${S.SIPSIN[sipB]}</p></div></div>
     <p>${T.s}</p>
     ${badges.map(([n, g, t]) => `<p><span class="badge${g ? ' g' : ''}">${n}</span>${t}</p>`).join('')}</div>
   <div class="card"><h2>달마다 흐름</h2>${rows}
@@ -503,6 +536,8 @@ document.addEventListener('click', e => {
   }
   else if (a === 'dprev') { dayOff--; render(); }
   else if (a === 'dnext') { dayOff++; render(); }
+  else if (a === 'ymode') { const m = +t.dataset.m; if (m === 5) yearMode = 'five'; else { yearMode = 'one'; yearSel = baseYear() + m; } render(); }
+  else if (a === 'openYear') { yearMode = 'one'; yearSel = +t.dataset.y; render(); scrollTo(0, 0); }
   else if (a === 'yprev') { yearSel--; render(); }
   else if (a === 'ynext') { yearSel++; render(); }
 });
