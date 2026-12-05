@@ -153,6 +153,16 @@ function merge(S, i) {
   S.events.push({ t: 'merge', i: j, k, g });
   return { k, g, i: j };
 }
+// 3개 모인 칸을 모두 합성 (새로 3개가 되면 그것도 계속)
+function mergeAll(S) {
+  const out = [];
+  for (let guard = 0; guard < 60; guard++) {
+    const i = S.slots.findIndex(s => s && !isMyth(s.k) && s.n === 3 && s.g < 3);
+    if (i < 0) break;
+    const r = merge(S, i); if (!r) break; out.push(r);
+  }
+  return out;
+}
 function sell(S, i) {
   const s = S.slots[i]; if (!s) return 0;
   const v = SELL[isMyth(s.k) ? 4 : s.g];
@@ -253,6 +263,7 @@ function fire(S, slot, i, st, x, y) {
   cand.sort((a, b) => (b.boss - a.boss) || (b.s - a.s));
   const D = def(slot.k);
   const targets = cand.slice(0, st.multi);
+  const [ax, ay] = pathPos(targets[0].s); slot.tx = ax; slot.ty = ay;
   for (const t of targets) {
     let dmg = st.dmg;
     let crit = false;
@@ -334,10 +345,12 @@ function step(S, dt) {
     if (sl.fl > 0) sl.fl -= dt;
     const st = stats(S, sl.k, sl.g);
     const [x, y] = slotXY(i);
+    if (!sl.af) sl.af = [];
+    for (let u = 0; u < 3; u++) if (sl.af[u] > 0) sl.af[u] -= dt;
     for (let u = 0; u < sl.n; u++) {
       sl.cd[u] -= dt;
       if (sl.cd[u] <= 0) {
-        if (fire(S, sl, i, st, x, y)) { sl.cd[u] = st.cd; sl.fl = 0.1; }
+        if (fire(S, sl, i, st, x, y)) { sl.cd[u] = st.cd; sl.fl = 0.1; sl.af[u] = 0.16; }
         else sl.cd[u] = 0.05;
       }
     }
@@ -355,7 +368,7 @@ const API = {
   BW, BH, PX0, PY0, PX1, PY1, PL, COLS, ROWS, GX0, GY0, GX1, GY1, GW, GH, LIMIT, MAX_WAVE, WAVE_TIME, BOSS_TIME,
   SUMMON_COST, SELL, DIFF, GRADES, FACTIONS, KINDS, MYTHS, KIDX, UP_MAX, LUCK_MAX, GAMBLES, EKIND,
   upCost, luckCost, odds, newState, pathPos, slotXY, slotAt, isMyth, def, unitName, stats, unitCount,
-  summon, gamble, merge, sell, swap, mythReady, craftMyth, upgrade, startWave, step, waveKind, baseHp, bossAlive,
+  summon, gamble, merge, mergeAll, sell, swap, mythReady, craftMyth, upgrade, startWave, step, waveKind, baseHp, bossAlive,
   setRng(f) { rng = f; }, setHp(b, g) { HP_BASE = b; HP_GROWTH = g; },
 };
 root.RIFT = API;
