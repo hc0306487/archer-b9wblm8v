@@ -149,7 +149,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
       <ul>
         <li>웨이브의 적을 모두 잡으면 다음 웨이브로 올라가요.</li>
         <li>제한 시간 안에 다 못 잡으면 <b>한 단계 내려가서</b> 골드를 모은 뒤 다시 도전해요.</li>
-        <li><b>강화</b>: 골드로 포탑 종류별 공격력과 공격 속도를 올려요.</li>
+        <li><b>강화</b>: 골드로 포탑 종류별 공격력(단계마다 1.15배)과 공격 속도를 올려요.</li>
         <li><b>뽑기</b>: 보석으로 새 포탑을 뽑아요. 같은 종류·같은 등급 두 개는 <b>자동으로</b> 한 등급 위 포탑이 돼요.</li>
         <li><b>연구</b>: 골드 획득, 보석 획득을 늘리고 2배속을 열어요.</li>
         <li>10웨이브마다 보스가 나와요. 처음 잡으면 보석을 많이 줘요.</li>
@@ -487,6 +487,7 @@ function fmt(v) {
   const units = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
   for (const [d, n] of units) if (v >= d) { const x = v / d; return (x >= 100 ? Math.floor(x) : x.toFixed(1).replace(/\.0$/, '')) + n; }
 }
+function mulTxt(x) { return x < 100 ? x.toFixed(x < 10 ? 2 : 1) : fmt(x); }
 function iconCanvas(type, tier) {
   const c = document.createElement('canvas'); const d = 2; c.width = 40 * d; c.height = 40 * d;
   const g = c.getContext('2d'); g.scale(d, d); g.translate(20, 19);
@@ -502,7 +503,7 @@ function buildPanel() {
       const up = S.ups[i], cnt = S.units.filter(u => u.type === i).length;
       const row = el('div', 'up'); row.style.gridTemplateColumns = '40px 1fr auto';
       row.appendChild(iconCanvas(i, 1));
-      row.appendChild(el('div', '', `<b>${T.name}</b><small>보유 ${cnt}개 · 공격력 +${up.atk * 15}% · 속도 ${up.spd}/${IDLE.SPD_MAX}</small>`));
+      row.appendChild(el('div', '', `<b>${T.name}</b><small>보유 ${cnt}개 · 공격력 ×${mulTxt(Math.pow(1.15, up.atk))} · 속도 ${up.spd}/${IDLE.SPD_MAX}</small>`));
       const bs = el('div', 'btns');
       const ca = IDLE.upCost('atk', up.atk), b1 = el('button', 'btn', `공격력<small>💰${fmt(ca)}</small>`);
       b1.disabled = S.gold < ca; b1.onclick = act(() => { if (IDLE.upgrade(S, i, 'atk')) sfx('draw'); });
@@ -523,7 +524,7 @@ function buildPanel() {
   } else if (tab === 'res') {
     const list = [
       ['gold', '골드 탐지기', `골드 획득 +${S.res.gold * 10}%`, '단계마다 +10%'],
-      ['gem', '보석 감지기', `웨이브 클리어 때 보석 확률 ${Math.round(Math.min(1, 0.3 + 0.05 * S.res.gem) * 100)}%`, '단계마다 +5%p'],
+      ['gem', '보석 감지기', `웨이브 클리어 때 보석 확률 ${Math.round(IDLE.gemChance(S) * 100)}%`, '단계마다 +5%p'],
       ['speed', '시간 가속기', S.res.speed ? '2배속 사용 가능' : '2배속을 열어요', '위의 1× 버튼으로 바꿔요'],
     ];
     for (const [k, name, now, info] of list) {

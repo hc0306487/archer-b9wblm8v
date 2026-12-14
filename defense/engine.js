@@ -7,7 +7,7 @@ const N = 8;                 // 8x8 칸. 바깥 한 줄이 궤도, 안쪽 6x6이
 const LOOP = 28;             // 궤도 한 바퀴 길이(칸)
 const WAVE_TIME = 30, BOSS_TIME = 45, PREP_TIME = 1.5;
 const MAX_DT = 0.25;         // 한 번에 진행하는 최대 시간. 오래 멈췄다 돌아와도 밀린 시간을 몰아서 계산하지 않음
-let HP_GROWTH = 1.14;
+let HP_GROWTH = 1.19, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
 
 const TIERS = [
   { name: '일반', col: '#cfd8e3' },
@@ -28,9 +28,9 @@ const TYPES = [
 const KIND = {
   normal: { count: 20, hp: 1, spd: 1.15, r: 0.2, armor: 0 },
   fast: { count: 20, hp: 0.65, spd: 1.9, r: 0.17, armor: 0 },
-  armor: { count: 18, hp: 1.15, spd: 0.9, r: 0.24, armor: 1 },
+  armor: { count: 18, hp: 0.8, spd: 0.9, r: 0.24, armor: 0.4 },
   swarm: { count: 36, hp: 0.42, spd: 1.3, r: 0.13, armor: 0 },
-  boss: { count: 1, hp: 4.5, spd: 0.55, r: 0.42, armor: 1 },
+  boss: { count: 1, hp: 4.5, spd: 0.55, r: 0.42, armor: 0.3 },
 };
 
 let rng = Math.random;
@@ -67,13 +67,12 @@ function waveKind(w) {
   if (isBoss(w)) return 'boss';
   return ['normal', 'fast', 'armor', 'normal', 'swarm', 'fast', 'armor', 'normal', 'swarm'][(w % 10) - 1];
 }
-function armorFor(w) { return Math.round(1 + 0.6 * w); }
-function killGold(S, w) { return Math.ceil(2 * Math.pow(1.12, w - 1)) * (1 + 0.1 * S.res.gold); }
+function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold); }
 function spawnEnemy(S, kind) {
   const k = KIND[kind], w = S.wave;
   const hp = baseHp(w) * k.hp * (kind === 'boss' ? (1 + w / 40) : 1);
   S.enemies.push({ id: S.nextId++, kind, s: 0, hp, max: hp, spd: k.spd, r: k.r,
-    armor: k.armor ? armorFor(w) : 0, slowT: 0, slowF: 0, boss: kind === 'boss', hit: 0 });
+    armor: k.armor, slowT: 0, slowF: 0, boss: kind === 'boss', hit: 0 });
 }
 function startWave(S) {
   const kind = waveKind(S.wave);
@@ -91,11 +90,12 @@ function clearWave(S) {
   const bonus = killGold(S, w) * 5;
   S.gold += bonus;
   ev(S, { t: 'clear', wave: w, gold: bonus });
-  if (rng() < Math.min(1, 0.3 + 0.05 * S.res.gem)) { S.gems += 1; ev(S, { t: 'gem', n: 1 }); }
+  if (rng() < gemChance(S)) { S.gems += 1; ev(S, { t: 'gem', n: 1 }); }
   S.wave = w + 1;
   if (S.wave > S.best) S.best = S.wave;
   S.phase = 'prep'; S.t = PREP_TIME; S.enemies = []; S.shots = [];
 }
+function gemChance(S) { return Math.min(1, GEM_BASE + 0.05 * S.res.gem); }
 function failWave(S) {
   ev(S, { t: 'fail', wave: S.wave });
   S.wave = Math.max(1, S.wave - 1);
@@ -105,7 +105,7 @@ function failWave(S) {
 // ================= 포탑 =================
 function unitStats(S, u) {
   const T = TYPES[u.type], up = S.ups[u.type];
-  const dmg = T.dmg * DMG_MUL[u.tier] * (1 + 0.15 * up.atk);
+  const dmg = T.dmg * DMG_MUL[u.tier] * Math.pow(ATK_MUL, up.atk);
   const cd = T.cd * Math.pow(0.95, u.tier) * Math.pow(0.97, up.spd);
   const range = T.range + 0.15 * u.tier;
   return { dmg, cd, range, dps: dmg / cd };
@@ -130,7 +130,7 @@ function addUnit(S, type, tier, c, r) {
 // ================= 전투 =================
 function damage(S, e, amt, ignoreArmor) {
   if (e.hp <= 0) return;
-  const d = ignoreArmor ? amt : Math.max(amt - e.armor, amt * 0.2);
+  const d = ignoreArmor ? amt : amt * (1 - e.armor);   // 장갑: 피해를 비율로 줄임 (레일건은 무시)
   e.hp -= d; e.hit = 0.08;
   if (e.hp <= 0) kill(S, e);
 }
@@ -153,7 +153,7 @@ function bossReward(S, w) {
 // ================= 강화와 연구 =================
 const SPD_MAX = 20;
 const RES_MAX = { gold: 50, gem: 10, speed: 1 };
-let ATK_BASE = 20, ATK_GROW = 1.17;
+let ATK_BASE = 20, ATK_GROW = 1.16;
 function upCost(kind, L) { return kind === 'atk' ? Math.ceil(ATK_BASE * Math.pow(ATK_GROW, L)) : Math.ceil(50 * Math.pow(1.3, L)); }
 function upgrade(S, type, kind) {
   const up = S.ups[type]; if (!up) return false;
@@ -375,10 +375,11 @@ function loadSave(str) {
 const API = {
   serialize, loadSave,
   N, LOOP, WAVE_TIME, BOSS_TIME, PREP_TIME, MAX_DT, TIERS, DMG_MUL, TYPES, KIND,
-  newState, pathPos, baseHp, isBoss, waveKind, armorFor, killGold, startWave, step,
+  newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
   unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, maxSpeed, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
-  setRng(f) { rng = f; }, setHpGrowth(g) { HP_GROWTH = g; },
+  gemChance,
+  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; },
 };
 root.IDLE = API;
 if (typeof module !== 'undefined') module.exports = API;
