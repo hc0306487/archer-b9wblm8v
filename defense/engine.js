@@ -341,7 +341,39 @@ function step(S, dt) {
   else if (S.t <= 0) failWave(S);
 }
 
+// ================= 저장 =================
+function serialize(S) {
+  return JSON.stringify({
+    v: 1, wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
+    units: S.units.map(u => ({ type: u.type, tier: u.tier, c: u.c, r: u.r })),
+    ups: S.ups, res: S.res, bossFirst: S.bossFirst,
+  });
+}
+function num(x, d) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : d; }
+function loadSave(str) {
+  try {
+    const o = JSON.parse(str);
+    if (!o || o.v !== 1 || !Array.isArray(o.units) || !Array.isArray(o.ups)) return newState();
+    const S = newState();
+    S.wave = Math.max(1, num(o.wave, 1) | 0); S.best = Math.max(S.wave, num(o.best, 1) | 0);
+    S.gold = num(o.gold, 0); S.gems = num(o.gems, 0); S.kills = num(o.kills, 0);
+    S.units = []; S.events = [];
+    for (const u of o.units) {
+      if (!u || !(u.type >= 0 && u.type < TYPES.length) || !(u.tier >= 0 && u.tier < TIERS.length)) continue;
+      if (!(u.c >= 1 && u.c <= 6 && u.r >= 1 && u.r <= 6) || !cellFree(S, u.c, u.r)) continue;
+      S.units.push({ id: S.nextId++, c: u.c, r: u.r, type: u.type | 0, tier: u.tier | 0, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 });
+    }
+    S.ups = TYPES.map((_, i) => ({ atk: num(o.ups[i] && o.ups[i].atk, 0) | 0, spd: Math.min(SPD_MAX, num(o.ups[i] && o.ups[i].spd, 0) | 0) }));
+    const r = o.res || {};
+    for (const k in RES_MAX) S.res[k] = Math.min(RES_MAX[k], num(r[k], 0) | 0);
+    S.bossFirst = {};
+    if (o.bossFirst && typeof o.bossFirst === 'object') for (const k in o.bossFirst) if (o.bossFirst[k] === true) S.bossFirst[k] = true;
+    return S;
+  } catch (e) { return newState(); }
+}
+
 const API = {
+  serialize, loadSave,
   N, LOOP, WAVE_TIME, BOSS_TIME, PREP_TIME, MAX_DT, TIERS, DMG_MUL, TYPES, KIND,
   newState, pathPos, baseHp, isBoss, waveKind, armorFor, killGold, startWave, step,
   unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, maxSpeed, damageEnemy: damage,
