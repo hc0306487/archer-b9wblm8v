@@ -495,45 +495,56 @@ function iconCanvas(type, tier) {
   return c;
 }
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
-function act(fn) { return () => { unlockAudio(); fn(); dirty = true; buildPanel(); save(); }; }
+// 패널은 탭을 바꿀 때만 새로 만들고, 그 뒤로는 글자와 버튼 상태만 그 자리에서 바꿔요.
+// (버튼을 새로 만들면 마우스를 누르는 사이에 버튼이 바뀌어 클릭이 사라져요)
+let panelUpd = [], builtTab = '';
+function live(e, fn) { const u = () => { const h = fn(); if (e._h !== h) { e._h = h; e.innerHTML = h; } }; panelUpd.push(u); u(); return e; }
+function liveBtn(cls, html, off, onClick) {
+  const b = live(el('button', cls), html);
+  const u = () => { const d = !!off(); if (b.disabled !== d) b.disabled = d; };
+  panelUpd.push(u); u();
+  b.onclick = () => { unlockAudio(); onClick(); updatePanel(); save(); };
+  return b;
+}
+function updatePanel() { for (const u of panelUpd) u(); }
 function buildPanel() {
-  const box = $('panel'); box.innerHTML = '';
+  const box = $('panel'); box.innerHTML = ''; panelUpd = []; builtTab = tab;
   if (tab === 'up') {
     TYPES.forEach((T, i) => {
-      const up = S.ups[i], cnt = S.units.filter(u => u.type === i).length;
+      const up = () => S.ups[i];
       const row = el('div', 'up'); row.style.gridTemplateColumns = '40px 1fr auto';
       row.appendChild(iconCanvas(i, 1));
-      row.appendChild(el('div', '', `<b>${T.name}</b><small>보유 ${cnt}개 · 공격력 ×${mulTxt(Math.pow(1.15, up.atk))} · 속도 ${up.spd}/${IDLE.SPD_MAX}</small>`));
+      row.appendChild(live(el('div'), () => `<b>${T.name}</b><small>보유 ${S.units.filter(u => u.type === i).length}개 · 공격력 ×${mulTxt(Math.pow(1.15, up().atk))} · 속도 ${up().spd}/${IDLE.SPD_MAX}</small>`));
       const bs = el('div', 'btns');
-      const ca = IDLE.upCost('atk', up.atk), b1 = el('button', 'btn', `공격력<small>💰${fmt(ca)}</small>`);
-      b1.disabled = S.gold < ca; b1.onclick = act(() => { if (IDLE.upgrade(S, i, 'atk')) sfx('draw'); });
-      const maxed = up.spd >= IDLE.SPD_MAX, cs = IDLE.upCost('spd', up.spd);
-      const b2 = el('button', 'btn', maxed ? '속도<small>최대</small>' : `속도<small>💰${fmt(cs)}</small>`);
-      b2.disabled = maxed || S.gold < cs; b2.onclick = act(() => { if (IDLE.upgrade(S, i, 'spd')) sfx('draw'); });
-      bs.appendChild(b1); bs.appendChild(b2); row.appendChild(bs); box.appendChild(row);
+      bs.appendChild(liveBtn('btn', () => `공격력<small>💰${fmt(IDLE.upCost('atk', up().atk))}</small>`,
+        () => S.gold < IDLE.upCost('atk', up().atk), () => { if (IDLE.upgrade(S, i, 'atk')) sfx('draw'); }));
+      bs.appendChild(liveBtn('btn', () => up().spd >= IDLE.SPD_MAX ? '속도<small>최대</small>' : `속도<small>💰${fmt(IDLE.upCost('spd', up().spd))}</small>`,
+        () => up().spd >= IDLE.SPD_MAX || S.gold < IDLE.upCost('spd', up().spd), () => { if (IDLE.upgrade(S, i, 'spd')) sfx('draw'); }));
+      row.appendChild(bs); box.appendChild(row);
     });
   } else if (tab === 'gacha') {
     const g = el('div', 'gacha');
-    const b1 = el('button', 'btn main', `1회 뽑기<small>💎${IDLE.SUMMON_COST}</small>`);
-    b1.disabled = S.gems < IDLE.SUMMON_COST; b1.onclick = act(() => doSummon(1));
-    const b10 = el('button', 'btn main', `10회 뽑기<small>💎${IDLE.SUMMON10_COST}</small>`);
-    b10.disabled = S.gems < IDLE.SUMMON10_COST; b10.onclick = act(() => doSummon(10));
-    g.appendChild(b1); g.appendChild(b10); box.appendChild(g);
+    const cost10 = () => { const k = Math.min(10, IDLE.freeCells(S).length); return k === 10 ? IDLE.SUMMON10_COST : IDLE.SUMMON_COST * k; };
+    g.appendChild(liveBtn('btn main', () => `1회 뽑기<small>💎${IDLE.SUMMON_COST}</small>`,
+      () => S.gems < IDLE.SUMMON_COST || !IDLE.freeCells(S).length, () => doSummon(1)));
+    g.appendChild(liveBtn('btn main', () => `10회 뽑기<small>💎${cost10() || IDLE.SUMMON10_COST}</small>`,
+      () => !cost10() || S.gems < cost10(), () => doSummon(10)));
+    box.appendChild(g);
     box.appendChild(el('div', 'odds', TIERS.map((t, i) => `<span style="color:${t.col}">${t.name} ${IDLE.ODDS[i]}%</span>`).join('')));
-    box.appendChild(el('div', 'note', '같은 종류·같은 등급 두 개는 자동으로 한 등급 위 포탑(종류는 무작위)이 돼요.<br>보석은 웨이브를 깰 때 가끔, 보스를 잡으면 꼭 나와요.'));
+    box.appendChild(live(el('div', 'note'), () => IDLE.freeCells(S).length ? '같은 종류·같은 등급 두 개는 자동으로 한 등급 위 포탑(종류는 무작위)이 돼요.<br>보석은 웨이브를 깰 때 가끔, 보스를 잡으면 꼭 나와요.' : '포탑 자리가 가득 찼어요. 신화 포탑은 더 합쳐지지 않아요.'));
   } else if (tab === 'res') {
     const list = [
-      ['gold', '골드 탐지기', `골드 획득 +${S.res.gold * 10}%`, '단계마다 +10%'],
-      ['gem', '보석 감지기', `웨이브 클리어 때 보석 확률 ${Math.round(IDLE.gemChance(S) * 100)}%`, '단계마다 +5%p'],
-      ['speed', '시간 가속기', S.res.speed ? '2배속 사용 가능' : '2배속을 열어요', '위의 1× 버튼으로 바꿔요'],
+      ['gold', '골드 탐지기', () => `골드 획득 +${S.res.gold * 10}%`, '단계마다 +10%'],
+      ['gem', '보석 감지기', () => `웨이브 클리어 때 보석 확률 ${Math.round(IDLE.gemChance(S) * 100)}%`, '단계마다 +5%p'],
+      ['speed', '시간 가속기', () => S.res.speed ? '2배속 사용 가능' : '2배속을 열어요', '위의 1× 버튼으로 바꿔요'],
     ];
     for (const [k, name, now, info] of list) {
-      const L = S.res[k], max = L >= IDLE.RES_MAX[k], c = IDLE.resCost(k, L);
+      const max = () => S.res[k] >= IDLE.RES_MAX[k], c = () => IDLE.resCost(k, S.res[k]);
       const row = el('div', 'up'); row.style.gridTemplateColumns = '1fr auto';
-      row.appendChild(el('div', '', `<b>${name} ${L}/${IDLE.RES_MAX[k]}</b><small>${now} · ${info}</small>`));
-      const b = el('button', 'btn', max ? '완료' : `연구<small>💰${fmt(c)}</small>`);
-      b.disabled = max || S.gold < c; b.onclick = act(() => { if (IDLE.research(S, k)) sfx('merge'); });
-      row.appendChild(b); box.appendChild(row);
+      row.appendChild(live(el('div'), () => `<b>${name} ${S.res[k]}/${IDLE.RES_MAX[k]}</b><small>${now()} · ${info}</small>`));
+      row.appendChild(liveBtn('btn', () => max() ? '완료' : `연구<small>💰${fmt(c())}</small>`,
+        () => max() || S.gold < c(), () => { if (IDLE.research(S, k)) sfx('merge'); }));
+      box.appendChild(row);
     }
   } else {
     box.appendChild(el('div', 'odds', TIERS.map(t => `<span style="color:${t.col}">${t.name}</span>`).join('')));
@@ -556,7 +567,7 @@ function doSummon(n) {
 }
 
 // ================= 위쪽 표시 =================
-let lastHud = '', panelKey = '';
+let lastHud = '';
 function refresh() {
   const n = S.enemies.length + S.spawnLeft;
   const total = S.phase === 'boss' ? 1 : (IDLE.KIND[S.spawnKind] || IDLE.KIND.normal).count;
@@ -576,16 +587,11 @@ function refresh() {
     $('speedBtn').hidden = IDLE.maxSpeed(S) < 2;
     $('speedBtn').textContent = speed + '×';
   }
-  // 버튼 활성 상태는 골드·보석이 바뀔 때만 다시 그림 (0.5초에 한 번까지)
-  const pk = [tab, S.units.length, JSON.stringify(S.ups), JSON.stringify(S.res), S.gems].join('|');
+  if (builtTab !== tab) buildPanel();
   const now = performance.now();
-  if (dirty || pk !== panelKey || now - lastPanel > 500) {
-    if (dirty || pk !== panelKey || panelGoldChanged()) { buildPanel(); }
-    dirty = false; panelKey = pk; lastPanel = now;
-  }
+  if (dirty || now - lastPanel > 250) { updatePanel(); dirty = false; lastPanel = now; }
 }
-let lastPanel = 0, panelGold = -1;
-function panelGoldChanged() { const g = Math.floor(S.gold); if (g !== panelGold) { panelGold = g; return true; } return false; }
+let lastPanel = 0;
 
 // ================= 입력 =================
 cv.addEventListener('pointerdown', ev => {
@@ -599,9 +605,9 @@ function bind(id, fn) { $(id).addEventListener('click', () => { unlockAudio(); f
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
   unlockAudio(); tab = b.dataset.tab;
   document.querySelectorAll('.tab').forEach(o => o.classList.toggle('on', o === b));
-  dirty = true; $('panel').scrollTop = 0;
+  buildPanel(); $('panel').scrollTop = 0;
 }));
-bind('speedBtn', () => { speed = speed === 1 ? 2 : 1; lastHud = ''; });
+bind('speedBtn', () => { speed = speed === 1 ? 2 : 1; lsSet('nebula-idle-speed', String(speed)); lastHud = ''; });
 bind('pauseBtn', () => { paused = true; save(); show('pauseScr'); });
 bind('resumePlay', () => { hide('pauseScr'); paused = false; });
 bind('soundBtn', () => { soundOn = !soundOn; lsSet('nebula-sound', soundOn ? '1' : '0'); $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐'); });
@@ -636,7 +642,7 @@ setInterval(() => { if (!paused && !autoPaused) save(); }, 5000);
 soundOn = lsGet('nebula-sound') !== '0';
 $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐');
 S = IDLE.loadSave(lsGet(SAVE_KEY));
-if (IDLE.maxSpeed(S) < 2) speed = 1;
+speed = IDLE.maxSpeed(S) >= 2 && lsGet('nebula-idle-speed') === '2' ? 2 : 1;
 layout();
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
