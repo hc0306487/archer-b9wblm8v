@@ -6,7 +6,8 @@
 const N = 8;                 // 8x8 칸. 바깥 한 줄이 궤도, 안쪽 6x6이 포탑 자리
 const LOOP = 28;             // 궤도 한 바퀴 길이(칸)
 const WAVE_TIME = 30, BOSS_TIME = 45, PREP_TIME = 1.5;
-const MAX_DT = 0.25;         // 한 번에 진행하는 최대 시간. 오래 멈췄다 돌아와도 밀린 시간을 몰아서 계산하지 않음
+const MAX_DT = 0.25;
+const FINAL_WAVE = 100;      // 100웨이브 최종 보스를 잡으면 엔딩         // 한 번에 진행하는 최대 시간. 오래 멈췄다 돌아와도 밀린 시간을 몰아서 계산하지 않음
 let HP_GROWTH = 1.19, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
 
 const TIERS = [
@@ -23,7 +24,6 @@ const TYPES = [
   { id: 'mortar', name: '플라즈마 박격포', desc: '떨어진 자리 주변 적 모두에게 피해', dmg: 10, cd: 1.4, range: 3.0, splash: 0.85 },
   { id: 'cryo', name: '냉각 방사기', desc: '맞은 적을 느리게 만들어요', dmg: 3.2, cd: 0.8, range: 2.3 },
   { id: 'rail', name: '레일건', desc: '사거리가 길고 한 방이 세요. 장갑 무시', dmg: 30, cd: 2.2, range: 4.2 },
-  { id: 'arc', name: '아크 코일', desc: '번개가 여러 적에게 튀어요', dmg: 6, cd: 1.1, range: 2.5 },
 ];
 const KIND = {
   normal: { count: 20, hp: 1, spd: 1.15, r: 0.2, armor: 0 },
@@ -43,7 +43,7 @@ function newState() {
     gold: 0, gems: 20, units: [], enemies: [], shots: [],
     ups: TYPES.map(() => ({ atk: 0, spd: 0 })),
     res: { gold: 0, gem: 0, speed: 0 },
-    bossFirst: {}, kills: 0, nextId: 1, events: [],
+    bossFirst: {}, kills: 0, nextId: 1, events: [], pity: 0, ended: false, playT: 0,
   };
   for (let i = 0; i < 3; i++) addUnit(S, (rng() * TYPES.length) | 0, 0);
   return S;
@@ -70,9 +70,10 @@ function waveKind(w) {
 function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold); }
 function spawnEnemy(S, kind) {
   const k = KIND[kind], w = S.wave;
-  const hp = baseHp(w) * k.hp * (kind === 'boss' ? (1 + w / 40) : 1);
-  S.enemies.push({ id: S.nextId++, kind, s: 0, hp, max: hp, spd: k.spd, r: k.r,
-    armor: k.armor, slowT: 0, slowF: 0, boss: kind === 'boss', hit: 0 });
+  const fin = kind === 'boss' && w === FINAL_WAVE;
+  const hp = baseHp(w) * k.hp * (kind === 'boss' ? (1 + w / 40) : 1) * (fin ? 1.6 : 1);
+  S.enemies.push({ id: S.nextId++, kind, s: 0, hp, max: hp, spd: fin ? k.spd * 0.8 : k.spd, r: fin ? k.r * 1.25 : k.r,
+    armor: k.armor, slowT: 0, slowF: 0, boss: kind === 'boss', final: fin, hit: 0 });
 }
 function startWave(S) {
   const kind = waveKind(S.wave);
@@ -83,7 +84,7 @@ function startWave(S) {
   } else {
     S.phase = 'wave'; S.t = WAVE_TIME; S.spawnLeft = KIND[kind].count; S.spawnT = 0;
   }
-  ev(S, { t: 'wave', wave: S.wave, kind });
+  ev(S, { t: 'wave', wave: S.wave, kind, final: S.wave === FINAL_WAVE });
 }
 function clearWave(S) {
   const w = S.wave;
@@ -91,6 +92,7 @@ function clearWave(S) {
   S.gold += bonus;
   ev(S, { t: 'clear', wave: w, gold: bonus });
   if (rng() < gemChance(S)) { S.gems += 1; ev(S, { t: 'gem', n: 1 }); }
+  if (w === FINAL_WAVE && !S.ended) { S.ended = true; ev(S, { t: 'ending' }); }
   S.wave = w + 1;
   if (S.wave > S.best) S.best = S.wave;
   S.phase = 'prep'; S.t = PREP_TIME; S.enemies = []; S.shots = [];
@@ -147,6 +149,11 @@ function bossReward(S, w) {
     S.bossFirst[w] = true;
     const g = Math.floor(10 + w / 2);
     S.gems += g; ev(S, { t: 'bossFirst', wave: w, gems: g });
+    // 첫 보스 선물: 전설 포탑 하나 (자리가 없으면 보석 대신)
+    if (w === 10) {
+      const u = freeCells(S).length ? addUnit(S, (rng() * TYPES.length) | 0, 4) : null;
+      if (u) ev(S, { t: 'gift', tier: 4, type: u.type, c: u.c, r: u.r }); else { S.gems += 40; ev(S, { t: 'gem', n: 40 }); }
+    }
   } else { S.gems += 2; ev(S, { t: 'gem', n: 2 }); }
 }
 
@@ -240,7 +247,8 @@ function unitFire(S, u, st) {
 
 // ================= 뽑기와 자동 합성 =================
 const SUMMON_COST = 10, SUMMON10_COST = 90;
-const ODDS = [60, 25, 10, 4, 0.9, 0.1];        // 퍼센트, 일반→신화
+const ODDS = [48, 28, 15, 7, 1.7, 0.3];        // 퍼센트, 일반→신화
+const PITY = 50;                               // 50번 안에 전설 이상 하나는 꼭 나와요
 function rollTier() {
   let x = rng() * 100;
   for (let i = 0; i < ODDS.length; i++) { if (x < ODDS[i]) return i; x -= ODDS[i]; }
@@ -254,8 +262,12 @@ function summon(S, n) {
   if (S.gems < cost) { ev(S, { t: 'nogem' }); return 0; }
   S.gems -= cost;
   for (let i = 0; i < k; i++) {
-    const tier = rollTier(), u = addUnit(S, (rng() * TYPES.length) | 0, tier);
-    ev(S, { t: 'summon', tier, type: u.type });
+    S.pity++;
+    let tier = rollTier();
+    if (S.pity >= PITY && tier < 4) tier = 4;
+    if (tier >= 4) S.pity = 0;
+    const u = addUnit(S, (rng() * TYPES.length) | 0, tier);
+    ev(S, { t: 'summon', tier, type: u.type, c: u.c, r: u.r });
   }
   return k;
 }
@@ -281,6 +293,7 @@ function autoMerge(S) {
 function step(S, dt) {
   if (!(dt > 0)) return;
   if (dt > MAX_DT) dt = MAX_DT;
+  S.playT += dt;
   autoMerge(S);
   S.t -= dt;
   if (S.phase === 'prep') {
@@ -346,7 +359,7 @@ function serialize(S) {
   return JSON.stringify({
     v: 1, wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
     units: S.units.map(u => ({ type: u.type, tier: u.tier, c: u.c, r: u.r })),
-    ups: S.ups, res: S.res, bossFirst: S.bossFirst,
+    ups: S.ups, res: S.res, bossFirst: S.bossFirst, pity: S.pity, ended: S.ended, playT: S.playT, nTypes: TYPES.length,
   });
 }
 function num(x, d) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : d; }
@@ -358,7 +371,10 @@ function loadSave(str) {
     S.wave = Math.max(1, num(o.wave, 1) | 0); S.best = Math.max(S.wave, num(o.best, 1) | 0);
     S.gold = num(o.gold, 0); S.gems = num(o.gems, 0); S.kills = num(o.kills, 0);
     S.units = []; S.events = [];
+    S.pity = Math.min(PITY - 1, num(o.pity, 0) | 0); S.ended = o.ended === true; S.playT = num(o.playT, 0);
     for (const u of o.units) {
+      // 예전 저장(포탑 5종)의 아크 코일은 남은 4종 중 하나로 바꿔 줘요
+      if (u && u.type === 4 && !o.nTypes) u.type = (rng() * TYPES.length) | 0;
       if (!u || !(u.type >= 0 && u.type < TYPES.length) || !(u.tier >= 0 && u.tier < TIERS.length)) continue;
       if (!(u.c >= 1 && u.c <= 6 && u.r >= 1 && u.r <= 6) || !cellFree(S, u.c, u.r)) continue;
       S.units.push({ id: S.nextId++, c: u.c, r: u.r, type: u.type | 0, tier: u.tier | 0, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 });
@@ -374,7 +390,7 @@ function loadSave(str) {
 
 const API = {
   serialize, loadSave,
-  N, LOOP, WAVE_TIME, BOSS_TIME, PREP_TIME, MAX_DT, TIERS, DMG_MUL, TYPES, KIND,
+  N, LOOP, FINAL_WAVE, PITY, WAVE_TIME, BOSS_TIME, PREP_TIME, MAX_DT, TIERS, DMG_MUL, TYPES, KIND,
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
   unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, maxSpeed, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
