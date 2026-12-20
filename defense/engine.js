@@ -109,9 +109,11 @@ function unitStats(S, u) {
   const T = TYPES[u.type], up = S.ups[u.type];
   const dmg = T.dmg * DMG_MUL[u.tier] * Math.pow(ATK_MUL, up.atk);
   const cd = T.cd * Math.pow(0.95, u.tier) * Math.pow(0.97, up.spd);
-  const range = T.range + 0.15 * u.tier;
+  // 어느 칸에 놓여도 궤도의 한 구간(약 4~5칸)은 닿게: 궤도까지 거리 + 0.8 이상은 보장
+  const range = Math.max(T.range + 0.15 * u.tier, pathDist(u.c, u.r) + 0.8);
   return { dmg, cd, range, dps: dmg / cd };
 }
+function pathDist(c, r) { const x = c + 0.5, y = r + 0.5; return Math.min(x - 0.5, 7.5 - x, y - 0.5, 7.5 - y); }
 function cellFree(S, c, r) { return !S.units.some(u => u.c === c && u.r === r); }
 function freeCells(S) {
   const out = [];
