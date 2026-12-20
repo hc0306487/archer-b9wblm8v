@@ -166,30 +166,105 @@ p{margin:0;line-height:1.6;color:var(--dim)}
 .help b{color:var(--ink)}
 .help ul{margin:8px 0 0;padding-left:18px}
 .help li::marker{color:var(--amber)}
+
+/* ===== 3D 전장 + 수집 카드 배치 ===== */
+#app{gap:0}
+#top{display:grid;grid-template-columns:auto 1fr 44px;gap:10px;align-items:center;padding:10px 12px 0}
+#waveBox{padding:6px 12px;border-radius:12px;background:rgba(8,12,22,.72);border:1px solid var(--line2);font-weight:900;font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#waveBox small{font-size:11px;color:var(--dim);font-weight:700;margin-left:2px}
+#hpw .bn{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:#ffc2b4}
+#hpw .bn span:last-child{color:#c9d0dc;font-variant-numeric:tabular-nums}
+#hpw.prep .bn span:first-child{color:var(--dim)}
+#countBar{height:10px;margin-top:5px;border-radius:2px;background:rgba(0,0,0,.6);border:1px solid rgba(255,120,100,.45);position:relative;overflow:hidden;transform:skewX(-20deg)}
+#countFill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(180deg,#ff9a6a,#e0303a);box-shadow:none;transition:width .2s}
+.iconbtn.sq{border-radius:12px;background:rgba(8,12,22,.72)}
+#steps{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;padding:8px 12px 0}
+#steps i{position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+#steps i b{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ffd36b,#ffb02e);box-shadow:0 0 6px rgba(255,190,60,.6)}
+#steps i.f{background:rgba(255,80,90,.4)}
+#steps i.f b{background:linear-gradient(90deg,#ff8a8a,#ff4d5e)}
+#stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:visible}
+#tilt{perspective:800px;perspective-origin:50% 62%}
+#cv{transform:rotateX(34deg);transform-origin:50% 62%;border-radius:8px;box-shadow:0 40px 60px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.14),0 0 60px rgba(120,170,255,.2)}
+#quick{position:absolute;right:8px;top:14px;display:grid;gap:8px;z-index:3}
+.qb{width:44px;height:44px;border-radius:13px;background:rgba(10,14,24,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line2);font-size:11px;font-weight:800;line-height:1.1;color:var(--ink)}
+.qb.on{border-color:#ffd36b;color:#ffd36b;box-shadow:0 0 12px rgba(255,200,80,.35)}
+#res{display:flex;gap:8px;align-items:center;justify-content:flex-start;padding:4px 12px 0}
+.cur{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;background:rgba(10,14,26,.85);border:1px solid #2a3355;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+.cur .ic{width:14px;height:14px} .cur .ic.m{width:12px;height:12px}
+#goldTxt{color:var(--gold)} #gemTxt{color:var(--gem)}
+#powTxt{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+#powTxt span{font-size:11px;color:var(--dim);font-weight:700}
+#powTxt svg{width:13px;height:13px;color:#ffd36b}
+#deck{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:16px 12px 0}
+.tc{position:relative;border-radius:12px;padding:3px;background:var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,#fff),color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 4px 0 rgba(0,0,0,.45);color:var(--ink);text-align:center}
+.tc:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+.tc .in{display:grid;justify-items:center;align-content:start;gap:1px;height:clamp(96px,calc(20vh - 10px),160px);padding-top:8px;border-radius:9px;overflow:hidden;
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 38%,#1a2140),#0d1122 75%)}
+.tc canvas{width:clamp(52px,10vh,80px);height:clamp(52px,10vh,80px);max-width:100%;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
+.tc b{font-size:11px;font-weight:800;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.tc small{font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+.tc .rk{position:absolute;top:-7px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:6px;font-size:10px;font-weight:900;color:#1a1000;background:var(--c);white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.35);z-index:1}
+.tc .lv{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;padding:2px 8px;border-radius:8px;background:linear-gradient(180deg,#6ee07a,#2e9e44);box-shadow:0 2px 0 #1b5e2a;white-space:nowrap;color:#fff;font-variant-numeric:tabular-nums}
+.tc .lv.off{background:#283152;box-shadow:0 2px 0 #10142a;color:#8792bf}
+.tc.none{filter:saturate(.2) brightness(.75)}
+.tc.hi{box-shadow:0 4px 0 rgba(0,0,0,.45),0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}
+.dot{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 2px #0b0e16,0 0 8px #ff4d5e;z-index:2}
+#hint{padding:14px 12px 0;text-align:center;font-size:11px;color:#6f7a95}
+#nav{position:relative;display:grid;grid-template-columns:1fr 1fr 118px 1fr 1fr;align-items:center;height:76px;margin-top:58px;flex:none;
+  background:linear-gradient(180deg,#151b36,#0c1024);border-top:1px solid #2d3866;border-radius:18px 18px 0 0}
+.ni{position:relative;display:grid;justify-items:center;gap:4px;font-size:11px;font-weight:800;color:#8792bf}
+.ni svg{width:24px;height:24px}
+.ni .dot{top:-4px;right:calc(50% - 18px)}
+.ni.off{opacity:.4}
+#summonBtn{position:relative;justify-self:center;margin-top:-46px;width:108px;height:108px;border-radius:50%;
+  background:radial-gradient(circle at 50% 30%,#fff3b0,#ffcc33 45%,#e08a00);border:4px solid #fff0b8;box-shadow:0 0 0 5px #0c1024,0 0 30px rgba(255,200,60,.5),inset 0 -6px 0 rgba(150,80,0,.35);
+  display:grid;place-items:center;align-content:center;color:#3a1f00;font-weight:900;font-size:21px;line-height:1.1}
+#summonBtn small{display:flex;align-items:center;gap:4px;justify-content:center;font-size:12px;margin-top:3px}
+#summonBtn em{display:block;font-style:normal;font-size:9px;font-weight:800;margin-top:3px;padding:1px 6px;border-radius:6px;background:rgba(58,31,0,.16);color:#5a3300}
+#summonBtn.ready::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid rgba(255,210,90,.5);animation:ring 1.6s ease-out infinite}
+#summonBtn.off{filter:saturate(.25) brightness(.7)}
+#summonBtn:active{transform:scale(.96)}
+@keyframes ring{from{transform:scale(.9);opacity:1}to{transform:scale(1.15);opacity:0}}
+/* 아래에서 올라오는 창 */
+.screen.sheet{align-items:end;padding-bottom:0}
+.sheet .card{max-width:520px;background:linear-gradient(180deg,#151b33,#0b0f20);border:1px solid #2d3866;border-bottom:0;border-radius:22px 22px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 14px);gap:10px;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#sheetHead{display:flex;align-items:center;gap:12px;text-align:left}
+#sheetHead canvas{width:64px;height:64px}
+#sheetHead b{font-size:18px} #sheetHead small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+#sheetHead .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#sheetHead .chips span{font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--well);border:1px solid var(--line)}
+.sheet #panel{height:auto;max-height:52vh}
+.btn.go{background:linear-gradient(180deg,#6ee07a,#2e9e44);border:0;color:#fff;box-shadow:0 3px 0 #1b5e2a,inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.go small{color:rgba(255,255,255,.85)}
+.btn.go .ic{box-shadow:0 0 0 1px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="hud">
-    <button class="iconbtn" id="pauseBtn" aria-label="일시정지">II</button>
-    <div id="hudMid">
-      <div id="hudRow"><div id="waveTxt">웨이브<b>1</b></div><div id="timerTxt">준비 중</div></div>
-      <div id="countBar"><div id="countFill"></div><div id="countTxt"></div></div>
-    </div>
-    <button class="iconbtn" id="speedBtn" aria-label="속도">1×</button>
+  <div id="top">
+    <div id="waveBox"><span id="waveNum">1</span><small id="waveOf">/ 100</small></div>
+    <div id="hpw"><div class="bn"><span id="timerTxt">준비 중</span><span id="clockTxt"></span></div><div id="countBar"><div id="countFill"></div></div></div>
+    <button class="iconbtn sq" id="pauseBtn" aria-label="일시정지">II</button>
   </div>
-  <div id="journey"><div id="jFill"></div><div id="jNodes"></div><div id="jMark"></div></div>
-  <div id="wrap"><canvas id="cv"></canvas></div>
-  <div id="bottom">
-    <div id="res"><div class="v" id="goldTxt"><i class="ic g"></i>0</div><div class="v" id="gemTxt"><i class="ic m"></i>0</div><div class="v" id="powTxt"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg><span>전투력</span>0</div></div>
-    <div id="tabs">
-      <button class="tab on" data-tab="up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 11 6-6 6 6M6 18l6-6 6 6"/></svg>강화</button>
-      <button class="tab" data-tab="gacha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 9l8 12 8-12z M4 9h16 M9 9l3 12 3-12"/></svg>뽑기</button>
-      <button class="tab" data-tab="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></svg>연구</button>
-      <button class="tab" data-tab="codex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7"/></svg>도감</button>
-    </div>
-    <div id="panel"></div>
+  <div id="steps"></div>
+  <div id="stage">
+    <div id="tilt"><canvas id="cv"></canvas></div>
+    <div id="quick"><button class="qb" id="speedBtn">1×</button><button class="qb" id="qSound">소리</button><button class="qb" id="qHelp">?</button></div>
   </div>
+  <div id="res"><div class="cur" id="goldTxt"><i class="ic g"></i>0</div><div class="cur" id="gemTxt"><i class="ic m"></i>0</div><div id="powTxt"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg><span>전투력</span>0</div></div>
+  <div id="deck"></div>
+  <div id="nav">
+    <button class="ni" id="nUp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 11 6-6 6 6M6 18l6-6 6 6"/></svg>강화</button>
+    <button class="ni" id="nRes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></svg>연구</button>
+    <button id="summonBtn">뽑기<small><i class="ic m"></i>10</small><em id="pityTxt"></em></button>
+    <button class="ni" id="n10"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 9l8 12 8-12zM4 9h16"/></svg>10회 뽑기</button>
+    <button class="ni" id="nCodex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7"/></svg>도감</button>
+  </div>
+</div>
+<div class="screen sheet" id="sheetScr" hidden>
+  <div class="card"><div id="sheetHead"></div><div id="panel"></div><button class="big ghost" id="sheetClose">닫기</button></div>
 </div>
 <div id="toast"></div>
 
@@ -249,7 +324,7 @@ const { N, LOOP, TIERS, TYPES, pathPos } = IDLE;
 const SAVE_KEY = 'nebula-idle-save';
 const GI = '<i class="ic g"></i>', MI = '<i class="ic m"></i>';
 let buyN = 1;
-let S = null, fx = [], paused = false, autoPaused = false, speed = 1, soundOn = true, tab = 'up';
+let S = null, fx = [], paused = false, autoPaused = false, speed = 1, soundOn = true, tab = '';
 function enemyXY(e) { return pathPos(e.s); }
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -321,12 +396,23 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1800);
 }
 
+const TILT = 34 * Math.PI / 180, PERSP = 800;   // 전장을 눕힌 각도 (CSS와 같게)
 function layout() {
-  const wrap = $('wrap');
-  const w = wrap.clientWidth - 16, h = wrap.clientHeight - 8;
-  const size = Math.max(200, Math.floor(Math.min(w, h, 560)));
+  const st = $('stage'), tl = $('tilt');
   DPR = Math.min(window.devicePixelRatio || 1, 3);
-  cv.style.width = size + 'px'; cv.style.height = size + 'px';
+  const setSize = sz => { cv.style.width = sz + 'px'; cv.style.height = sz + 'px'; };
+  tl.style.transform = '';
+  let size = Math.max(160, Math.floor(Math.min(st.clientWidth, st.clientHeight * 1.3, 560)));
+  setSize(size);
+  // 눕힌 뒤 실제로 보이는 크기를 재서 칸 안에 들어가게 줄여요
+  for (let k = 0; k < 3; k++) {
+    const r = cv.getBoundingClientRect(), sr = st.getBoundingClientRect();
+    const f = Math.min(1, (sr.width - 8) / r.width, (sr.height - 6) / r.height);
+    if (f > 0.995) break;
+    size = Math.max(160, Math.floor(size * f)); setSize(size);
+  }
+  const r = cv.getBoundingClientRect(), sr = st.getBoundingClientRect();
+  tl.style.transform = `translateY(${Math.round((sr.top + sr.height / 2) - (r.top + r.height / 2))}px)`;
   cv.width = Math.round(size * DPR); cv.height = Math.round(size * DPR);
   CS = size / N;
   bgCache = null; SPR = {};
@@ -925,8 +1011,47 @@ function liveBtn(cls, html, off, onClick) {
   return b;
 }
 function updatePanel() { for (const u of panelUpd) u(); }
+function headCanvas(type, tier) {
+  const c = document.createElement('canvas'), n = 216; c.width = c.height = n;
+  const g = c.getContext('2d'); g.translate(n / 2, n / 2); g.rotate(-Math.PI / 4); g.scale(HS * 1.5, HS * 1.5);
+  drawTurretHead(g, type, tier, n * 0.92);
+  return c;
+}
+function bestOf(i) { let b = -1, n = 0; for (const u of S.units) if (u.type === i) { if (u.tier > b) { b = u.tier; n = 1; } else if (u.tier === b) n++; } return [b, n]; }
 function buildPanel() {
   const box = $('panel'); box.innerHTML = ''; panelUpd = []; builtTab = tab;
+  const head = $('sheetHead'); head.innerHTML = '';
+  const H = (title, sub) => { head.appendChild(el('div', '', `<b>${title}</b><small>${sub}</small>`)); };
+  if (tab.startsWith('type')) {
+    const i = +tab.slice(4), T = TYPES[i], up = () => S.ups[i];
+    const [b] = bestOf(i);
+    head.appendChild(headCanvas(i, Math.max(0, b)));
+    head.appendChild(live(el('div'), () => {
+      const cnt = TIERS.map((t, k) => [t, S.units.filter(u => u.type === i && u.tier === k).length]).filter(x => x[1]);
+      return `<b>${T.name}</b><small>${T.desc}</small><div class="chips">${cnt.length ? cnt.map(([t, n]) => `<span style="color:${t.col}">${t.name} ${n}</span>`).join('') : '<span>아직 없어요 · 뽑기로 얻어요</span>'}</div>`;
+    }));
+    const seg = el('div', 'seg', '<span>한 번에</span>');
+    for (const [v, lab] of [[1, '×1'], [10, '×10'], [0, '최대']]) {
+      const bt = el('button', buyN === v ? 'on' : '', lab);
+      bt.onclick = () => { buyN = v; lsSet('nebula-idle-buy', String(v)); buildPanel(); };
+      seg.appendChild(bt);
+    }
+    box.appendChild(seg);
+    const rowA = el('div', 'up'); rowA.style.gridTemplateColumns = '1fr auto';
+    rowA.appendChild(live(el('div'), () => { const [n] = plan('atk', i), a = up().atk; return `<b>공격력<span class="lv">Lv.${a}</span></b><small>×${mulTxt(Math.pow(1.15, a))} <span class="to">→ ×${mulTxt(Math.pow(1.15, a + Math.max(1, n)))}</span></small>`; }));
+    rowA.appendChild(liveBtn('btn go', () => { const [n, c] = plan('atk', i); return `+${Math.max(1, n)}단계<small>${GI}${fmt(c)}</small>`; },
+      () => !plan('atk', i)[0], () => { if (buyMany(i, 'atk')) sfx('draw'); }));
+    box.appendChild(rowA);
+    const rowS = el('div', 'up'); rowS.style.gridTemplateColumns = '1fr auto';
+    rowS.appendChild(live(el('div'), () => `<b>공격 속도<span class="lv">${up().spd}/${IDLE.SPD_MAX}</span></b><small>단계마다 3% 빨라져요</small>`));
+    rowS.appendChild(liveBtn('btn go', () => { if (up().spd >= IDLE.SPD_MAX) return '최대'; const [n, c] = plan('spd', i); return `+${Math.max(1, n)}단계<small>${GI}${fmt(c)}</small>`; },
+      () => up().spd >= IDLE.SPD_MAX || !plan('spd', i)[0], () => { if (buyMany(i, 'spd')) sfx('draw'); }));
+    box.appendChild(rowS);
+    return;
+  }
+  if (tab === 'up') H('강화', '골드로 포탑 종류마다 공격력과 속도를 올려요');
+  if (tab === 'res') H('연구', '한 번 올리면 계속 효과가 남아요');
+  if (tab === 'codex') H('도감', '포탑 4종 · 등급 6단계');
   if (tab === 'up') {
     const seg = el('div', 'seg', '<span>한 번에</span>');
     for (const [v, lab] of [[1, '×1'], [10, '×10'], [0, '최대']]) {
@@ -944,9 +1069,9 @@ function buildPanel() {
         return `<b>${T.name}<span class="lv">Lv.${a}</span></b><small>공격 ×${mulTxt(Math.pow(1.15, a))} <span class="to">→ ×${mulTxt(Math.pow(1.15, a + Math.max(1, n)))}</span><br>속도 ${up().spd}/${IDLE.SPD_MAX} · ${S.units.filter(u => u.type === i).length}개</small>`;
       }));
       const bs = el('div', 'btns');
-      bs.appendChild(liveBtn('btn', () => { const [n, c] = plan('atk', i); return `공격력 +${Math.max(1, n)}<small>${GI}${fmt(c)}</small>`; },
+      bs.appendChild(liveBtn('btn go', () => { const [n, c] = plan('atk', i); return `공격력 +${Math.max(1, n)}<small>${GI}${fmt(c)}</small>`; },
         () => !plan('atk', i)[0], () => { if (buyMany(i, 'atk')) sfx('draw'); }));
-      bs.appendChild(liveBtn('btn', () => { if (up().spd >= IDLE.SPD_MAX) return '속도<small>최대</small>'; const [n, c] = plan('spd', i); return `속도 +${Math.max(1, n)}<small>${GI}${fmt(c)}</small>`; },
+      bs.appendChild(liveBtn('btn go', () => { if (up().spd >= IDLE.SPD_MAX) return '속도<small>최대</small>'; const [n, c] = plan('spd', i); return `속도 +${Math.max(1, n)}<small>${GI}${fmt(c)}</small>`; },
         () => up().spd >= IDLE.SPD_MAX || !plan('spd', i)[0], () => { if (buyMany(i, 'spd')) sfx('draw'); }));
       row.appendChild(bs); box.appendChild(row);
     });
@@ -974,12 +1099,13 @@ function buildPanel() {
       const max = () => S.res[k] >= IDLE.RES_MAX[k], c = () => IDLE.resCost(k, S.res[k]);
       const row = el('div', 'up'); row.style.gridTemplateColumns = '1fr auto';
       row.appendChild(live(el('div'), () => `<b>${name} ${S.res[k]}/${IDLE.RES_MAX[k]}</b><small>${now()} · ${info}</small>`));
-      row.appendChild(liveBtn('btn', () => max() ? '완료' : `연구<small>${GI}${fmt(c())}</small>`,
+      row.appendChild(liveBtn('btn go', () => max() ? '완료' : `연구<small>${GI}${fmt(c())}</small>`,
         () => max() || S.gold < c(), () => { if (IDLE.research(S, k)) sfx('merge'); }));
       box.appendChild(row);
     }
   } else {
-    box.appendChild(el('div', 'odds', TIERS.map(t => `<span style="color:${t.col}">${t.name}</span>`).join('')));
+    box.appendChild(live(el('div', 'pity'), () => `<div class="t"><span>전설 이상 확정까지</span><b>${IDLE.PITY - S.pity}회</b></div><div class="bar"><i style="width:${S.pity / IDLE.PITY * 100}%"></i></div>`));
+    box.appendChild(el('div', 'odds', TIERS.map((t, i) => `<span style="color:${t.col}">${t.name} ${IDLE.ODDS[i]}%</span>`).join('')));
     TYPES.forEach((T, i) => {
       const row = el('div', 'up'); row.style.gridTemplateColumns = '40px 1fr';
       row.appendChild(iconCanvas(i, 2));
@@ -1049,64 +1175,98 @@ let lastHud = '';
 function refresh() {
   const n = S.enemies.length + S.spawnLeft;
   const total = S.phase === 'boss' ? 1 : (IDLE.KIND[S.spawnKind] || IDLE.KIND.normal).count;
-  const timer = S.phase === 'prep' ? '준비' : `${S.phase === 'boss' ? '보스' : `적 ${n}`} · ${Math.ceil(S.t)}초`;
-  const key = [S.wave, S.best, timer, n, Math.floor(S.gold), S.gems, S.units.length, speed, IDLE.maxSpeed(S), S.ended].join('|');
+  const boss = S.phase === 'boss' && S.enemies[0];
+  const bossPct = boss ? Math.max(0, Math.round(boss.hp / boss.max * 100)) : 0;
+  const sec = Math.max(0, Math.ceil(S.t));
+  const key = [S.wave, S.best, S.phase, sec, n, bossPct, Math.floor(S.gold), S.gems, S.units.length, speed, IDLE.maxSpeed(S), S.ended, soundOn].join('|');
   if (key !== lastHud) {
     lastHud = key;
-    $('waveTxt').innerHTML = S.wave > IDLE.FINAL_WAVE ? `웨이브<b>${S.wave}</b><small>엔딩 이후</small>` : `웨이브<b>${S.wave}</b><small>/ ${IDLE.FINAL_WAVE}</small>`;
-    journey();
-    $('timerTxt').textContent = timer;
-    $('timerTxt').classList.toggle('boss', S.phase === 'boss');
-    const left = S.phase === 'prep' ? 0 : n;
-    $('countFill').style.width = (S.phase === 'prep' ? 0 : Math.min(100, left / total * 100)) + '%';
-
+    $('waveNum').textContent = S.wave;
+    $('waveOf').textContent = S.wave > IDLE.FINAL_WAVE ? ' 엔딩 이후' : ` / ${IDLE.FINAL_WAVE}`;
+    $('hpw').classList.toggle('prep', S.phase === 'prep');
+    $('timerTxt').textContent = S.phase === 'prep' ? (IDLE.isBoss(S.wave) ? '보스가 다가와요' : '다음 웨이브 준비') : boss ? `${S.wave === IDLE.FINAL_WAVE ? '최종 보스' : '보스'} 체력 ${bossPct}%` : `적 ${n}마리 남음`;
+    $('clockTxt').textContent = S.phase === 'prep' ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    $('countFill').style.width = (S.phase === 'prep' ? 0 : boss ? bossPct : Math.min(100, n / total * 100)) + '%';
     $('goldTxt').innerHTML = GI + fmt(S.gold);
     $('gemTxt').innerHTML = MI + fmt(S.gems);
     $('powTxt').lastChild.textContent = fmt(power());
     $('speedBtn').hidden = IDLE.maxSpeed(S) < 2;
-    $('speedBtn').textContent = speed + '×';
+    $('speedBtn').textContent = speed + '×'; $('speedBtn').classList.toggle('on', speed === 2);
+    $('qSound').textContent = soundOn ? '소리' : '음소거'; $('qSound').classList.toggle('on', soundOn);
+    $('pityTxt').textContent = `전설 확정 ${IDLE.PITY - S.pity}회`;
+    steps();
   }
-  if (builtTab !== tab) buildPanel();
+  const open = !$('sheetScr').hidden;
+  if (open && builtTab !== tab) buildPanel();
   const now = performance.now();
-  if (dirty || now - lastPanel > 250) { updatePanel(); badges(); dirty = false; lastPanel = now; }
+  if (dirty || now - lastPanel > 250) { if (open) updatePanel(); updateDeck(); badges(); dirty = false; lastPanel = now; }
 }
 let lastPanel = 0;
-function journey() {
-  const F = IDLE.FINAL_WAVE, box = $('jNodes');
-  if (!box.children.length) for (let w = 10; w <= F; w += 10) { const n = el('i', 'jn' + (w === F ? ' fin' : '')); n.style.left = (w / F * 100) + '%'; n.dataset.w = w; box.appendChild(n); }
+// 100웨이브 여정: 10칸, 마지막 칸은 최종 보스
+function steps() {
+  const box = $('steps'), F = IDLE.FINAL_WAVE;
+  if (!box.children.length) for (let k = 0; k < 10; k++) box.appendChild(el('i', k === 9 ? 'f' : '', '<b></b>'));
   const reached = S.ended ? F : Math.min(F, S.best - 1);
-  $('jFill').style.width = (reached / F * 100) + '%';
-  for (const n of box.children) n.classList.toggle('done', +n.dataset.w <= reached);
-  $('jMark').style.left = (Math.min(F, S.wave) / F * 100) + '%';
+  [...box.children].forEach((c, k) => { c.firstChild.style.width = Math.max(0, Math.min(1, (reached - k * 10) / 10)) * 100 + '%'; });
 }
-// 할 수 있는 일이 있는 탭에 빨간 점
+// 포탑 카드 4장
+function updateDeck() {
+  const d = $('deck');
+  if (!d.children.length) TYPES.forEach((T, i) => { const c = el('button', 'tc'); c.onclick = () => { unlockAudio(); openSheet('type' + i); }; d.appendChild(c); });
+  TYPES.forEach((T, i) => {
+    const c = d.children[i], [b, cnt] = bestOf(i), a = S.ups[i].atk, can = S.gold >= IDLE.upCost('atk', a);
+    const k = [b, cnt, a, can].join();
+    if (c._k === k) return; c._k = k;
+    c.style.setProperty('--c', b >= 0 ? TIERS[b].col : '#5b6474');
+    c.classList.toggle('none', b < 0); c.classList.toggle('hi', b >= 4);
+    c.innerHTML = `<span class="rk">${b >= 0 ? TIERS[b].name + ' ' + cnt : '없음'}</span><span class="in"></span><span class="lv${can ? '' : ' off'}">Lv.${a}${can ? ' ▲' : ''}</span>${can ? '<i class="dot"></i>' : ''}`;
+    const inn = c.querySelector('.in');
+    if (!c._cv || c._cvT !== b) { c._cv = headCanvas(i, Math.max(0, b)); c._cvT = b; }
+    inn.appendChild(c._cv);
+    inn.insertAdjacentHTML('beforeend', `<b>${T.name}</b><small>공격 ×${mulTxt(Math.pow(1.15, a))}</small>`);
+  });
+}
+// 할 수 있는 일이 있는 곳에 빨간 점
 function badges() {
   const canUp = TYPES.some((_, i) => S.gold >= IDLE.upCost('atk', S.ups[i].atk));
-  const canG = S.gems >= IDLE.SUMMON_COST && IDLE.freeCells(S).length > 0;
+  const room = IDLE.freeCells(S).length;
+  const canG = S.gems >= IDLE.SUMMON_COST && room > 0;
+  const k10 = Math.min(10, room), c10 = k10 === 10 ? IDLE.SUMMON10_COST : IDLE.SUMMON_COST * k10;
+  const can10 = k10 > 0 && S.gems >= c10;
   const canR = Object.keys(IDLE.RES_MAX).some(k => S.res[k] < IDLE.RES_MAX[k] && S.gold >= IDLE.resCost(k, S.res[k]));
-  for (const [k, v] of [['up', canUp], ['gacha', canG], ['res', canR]]) {
-    const b = document.querySelector(`.tab[data-tab="${k}"]`); if (b.classList.contains('dot') !== v) b.classList.toggle('dot', v);
-  }
+  const setDot = (id, v) => { const b = $(id), d = b.querySelector('.dot'); if (v && !d) b.appendChild(el('i', 'dot')); else if (!v && d) d.remove(); };
+  setDot('nUp', canUp); setDot('nRes', canR);
+  $('summonBtn').classList.toggle('ready', canG); $('summonBtn').classList.toggle('off', !canG);
+  $('n10').classList.toggle('off', !can10);
 }
+function openSheet(t) { tab = t; buildPanel(); $('panel').scrollTop = 0; show('sheetScr'); }
+function closeSheet() { hide('sheetScr'); tab = ''; builtTab = ''; }
 
 // ================= 입력 =================
 cv.addEventListener('pointerdown', ev => {
   unlockAudio();
-  const rect = cv.getBoundingClientRect();
-  const c = Math.floor((ev.clientX - rect.left) / rect.width * N), r = Math.floor((ev.clientY - rect.top) / rect.height * N);
+  // 눕힌 전장에서 누른 곳을 원래 칸으로 되돌려 계산
+  const rect = $('tilt').getBoundingClientRect(), oy = rect.height * 0.62;
+  const sx = ev.clientX - (rect.left + rect.width / 2), sy = ev.clientY - (rect.top + oy);
+  const y = sy * PERSP / (PERSP * Math.cos(TILT) + sy * Math.sin(TILT)), x = sx * (PERSP - y * Math.sin(TILT)) / PERSP;
+  const c = Math.floor((x + rect.width / 2) / rect.width * N), r = Math.floor((y + oy) / rect.height * N);
   const u = S.units.find(o => o.c === c && o.r === r);
   if (u) { const st = IDLE.unitStats(S, u); toast(`${TIERS[u.tier].name} ${TYPES[u.type].name} · 초당 피해 ${fmt(st.dps)}`); }
 });
 function bind(id, fn) { $(id).addEventListener('click', () => { unlockAudio(); fn(); }); }
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-  unlockAudio(); tab = b.dataset.tab;
-  document.querySelectorAll('.tab').forEach(o => o.classList.toggle('on', o === b));
-  buildPanel(); $('panel').scrollTop = 0;
-}));
+bind('nUp', () => openSheet('up'));
+bind('nRes', () => openSheet('res'));
+bind('nCodex', () => openSheet('codex'));
+bind('summonBtn', () => { doSummon(1); dirty = true; });
+bind('n10', () => { doSummon(10); dirty = true; });
+bind('sheetClose', closeSheet);
+$('sheetScr').addEventListener('click', ev => { if (ev.target.id === 'sheetScr') closeSheet(); });
+bind('qSound', () => { soundOn = !soundOn; lsSet('nebula-sound', soundOn ? '1' : '0'); $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐'); lastHud = ''; });
+bind('qHelp', () => show('helpScr'));
 bind('speedBtn', () => { speed = speed === 1 ? 2 : 1; lsSet('nebula-idle-speed', String(speed)); lastHud = ''; });
 bind('pauseBtn', () => { paused = true; save(); show('pauseScr'); });
 bind('resumePlay', () => { hide('pauseScr'); paused = false; });
-bind('soundBtn', () => { soundOn = !soundOn; lsSet('nebula-sound', soundOn ? '1' : '0'); $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐'); });
+bind('soundBtn', () => { soundOn = !soundOn; lsSet('nebula-sound', soundOn ? '1' : '0'); $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐'); lastHud = ''; });
 bind('helpBtn', () => show('helpScr'));
 bind('revealOk', () => hide('revealScr'));
 $('revealScr').addEventListener('click', ev => { if (ev.target.id === 'revealScr') hide('revealScr'); });
@@ -1147,7 +1307,10 @@ buyN = { '1': 1, '10': 10, '0': 0 }[lsGet('nebula-idle-buy')] ?? 1;
 $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐');
 S = IDLE.loadSave(lsGet(SAVE_KEY));
 speed = IDLE.maxSpeed(S) >= 2 && lsGet('nebula-idle-speed') === '2' ? 2 : 1;
+updateDeck(); steps();
 layout();
+// 카드나 창 크기가 바뀌면 전장 크기를 다시 맞춰요
+if (window.ResizeObserver) { let lastH = 0, raf = 0; new ResizeObserver(() => { const h = $('stage').clientHeight; if (Math.abs(h - lastH) < 2) return; lastH = h; cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); }).observe($('stage')); }
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__G = { get S() { return S; }, set S(v) { S = v; dirty = true; }, IDLE };
