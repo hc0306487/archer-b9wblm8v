@@ -794,6 +794,8 @@ function enemySprite(kind, hit) {
   });
 }
 function enemyShadow(kind) { const K = IDLE.KIND[kind] || IDLE.KIND.normal; return silhouette('es' + kind, K.r * 3.4, (g, cs) => drawEnemyBody(g, kind, K.r * cs)); }
+let picked = null;   // 눌러서 체력을 보고 있는 적
+const ENEMY_NAME = { normal: '일반 적', fast: '빠른 적', armor: '장갑 적', swarm: '떼 적', boss: '보스' };
 const ENGINE = { normal: ['#ff9a4a', 0.55, 0.5], fast: ['#ff9a4a', 0.4, 0.9], armor: ['#ff7a3a', 0.6, 0.45], swarm: ['#c06bff', 0.5, 0.35], boss: ['#ff4a3a', 0, 0] };
 function drawEnemy(g, e, x, y, t) {
   const r = e.r * CS, side = e.r * 3.4;
@@ -820,10 +822,23 @@ function drawEnemy(g, e, x, y, t) {
     g.fillStyle = 'rgba(168,214,255,.14)'; g.strokeStyle = 'rgba(190,228,255,.7)'; g.lineWidth = 1;
     g.beginPath(); g.arc(x, y, r * 1.25, 0, TAU); g.fill(); g.stroke();
   }
-  if (e.hp < e.max || e.boss) {
-    const bw = e.boss ? CS * 1.2 : CS * 0.46, bh = e.boss ? 4 : 2.5, by = y - r * (e.boss ? 1.2 : 1.5) - 6;
+  const sel = e === picked;
+  if (e.hp < e.max || e.boss || sel) {
+    const big = e.boss || sel;
+    const bw = e.boss ? CS * 1.2 : sel ? CS * 0.8 : CS * 0.46, bh = big ? 4 : 2.5, by = y - r * (e.boss ? 1.2 : 1.5) - 6;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x - bw / 2 - 1, by - 1, bw + 2, bh + 2);
-    g.fillStyle = e.boss ? '#ff7a4a' : '#e6edf6'; g.fillRect(x - bw / 2, by, bw * Math.max(0, e.hp / e.max), bh);
+    g.fillStyle = e.boss ? '#ff7a4a' : sel ? '#7dffa8' : '#e6edf6'; g.fillRect(x - bw / 2, by, bw * Math.max(0, e.hp / e.max), bh);
+    if (sel) {
+      // 누른 적: 노란 고리 + 체력 숫자
+      g.strokeStyle = 'rgba(255,214,74,.95)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, r * 1.45, 0, TAU); g.stroke();
+      const txt = `${fmt(Math.max(0, Math.ceil(e.hp)))} / ${fmt(e.max)}`;
+      const fs = Math.max(12, CS * 0.34), up = by - 3 - fs > 0;   // 위가 모자라면(맨 윗줄) 적 아래에 표시
+      const tx = Math.min(Math.max(x, CS * 0.9), CS * N - CS * 0.9), ty = up ? by - 3 : y + r * 1.5 + 4;
+      g.font = `800 ${fs}px ${FONT()}`; g.textAlign = 'center'; g.textBaseline = up ? 'bottom' : 'top';
+      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(txt, tx, ty);
+      g.fillStyle = '#fff'; g.fillText(txt, tx, ty);
+    }
   }
 }
 
@@ -1250,7 +1265,16 @@ cv.addEventListener('pointerdown', ev => {
   const rect = $('tilt').getBoundingClientRect(), oy = rect.height * 0.62;
   const sx = ev.clientX - (rect.left + rect.width / 2), sy = ev.clientY - (rect.top + oy);
   const y = sy * PERSP / (PERSP * Math.cos(TILT) + sy * Math.sin(TILT)), x = sx * (PERSP - y * Math.sin(TILT)) / PERSP;
-  const c = Math.floor((x + rect.width / 2) / rect.width * N), r = Math.floor((y + oy) / rect.height * N);
+  const gx = (x + rect.width / 2) / rect.width * N, gy = (y + oy) / rect.height * N;
+  const c = Math.floor(gx), r = Math.floor(gy);
+  // 적을 눌렀는지 먼저 확인 (가장 가까운 적, 손가락 크기 감안)
+  let best = null, bd = 1e9;
+  for (const e of S.enemies) {
+    const [ex, ey] = enemyXY(e), d = Math.hypot(ex - gx, ey - gy);
+    if (d < Math.max(e.r * 1.8, 0.45) && d < bd) { best = e; bd = d; }
+  }
+  if (best) { picked = best; toast(`${ENEMY_NAME[best.kind] || '적'} · 체력 ${fmt(Math.max(0, Math.ceil(best.hp)))} / ${fmt(best.max)}`); return; }
+  picked = null;
   const u = S.units.find(o => o.c === c && o.r === r);
   if (u) { const st = IDLE.unitStats(S, u); toast(`${TIERS[u.tier].name} ${TYPES[u.type].name} · 초당 피해 ${fmt(st.dps)}`); }
 });
