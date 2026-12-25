@@ -8,7 +8,7 @@ const LOOP = 28;             // 궤도 한 바퀴 길이(칸)
 const WAVE_TIME = 30, BOSS_TIME = 45, PREP_TIME = 1.5;
 const MAX_DT = 0.25;
 const FINAL_WAVE = 100;      // 100웨이브 최종 보스를 잡으면 엔딩         // 한 번에 진행하는 최대 시간. 오래 멈췄다 돌아와도 밀린 시간을 몰아서 계산하지 않음
-let HP_GROWTH = 1.19, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
+let HP_GROWTH = 1.218, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
 
 const TIERS = [
   { name: '일반', col: '#cfd8e3' },
@@ -105,7 +105,7 @@ function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (
 function spawnEnemy(S, kind, at) {
   const k = KIND[kind], w = S.wave, boss = kind === 'boss';
   const fin = boss && w === FINAL_WAVE, info = boss ? bossInfo(w) : null;
-  const hp = baseHp(w) * k.hp * (boss ? (1 + w / 40) * info.hp : 1) * (fin ? 1.6 : 1);
+  const hp = baseHp(w) * k.hp * (boss ? (1 + w / 90) * info.hp : 1) * (fin ? 1.6 : 1);
   const e = { id: S.nextId++, kind, s: at || 0, hp, max: hp, spd: fin ? k.spd * 0.8 : k.spd, r: fin ? k.r * 1.25 : k.r,
     armor: k.armor, slowT: 0, slowF: 0, boss, final: fin, hit: 0 };
   if (k.guard) e.guard = k.guard;
