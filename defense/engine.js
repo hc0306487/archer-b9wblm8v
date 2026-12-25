@@ -30,8 +30,38 @@ const KIND = {
   fast: { count: 20, hp: 0.65, spd: 1.9, r: 0.17, armor: 0 },
   armor: { count: 18, hp: 0.8, spd: 0.9, r: 0.24, armor: 0.4 },
   swarm: { count: 36, hp: 0.42, spd: 1.3, r: 0.13, armor: 0 },
+  heal: { count: 20, hp: 0.9, spd: 1.0, r: 0.21, armor: 0 },                 // 떼 중 4마리마다 1마리가 수리선, 나머지는 일반 적
+  split: { count: 12, hp: 0.95, spd: 1.0, r: 0.25, armor: 0, gold: 1.1 },     // 터지면 작은 조각 둘로 나뉨
+  bit: { count: 0, hp: 0.3, spd: 1.6, r: 0.13, armor: 0, gold: 0.3 },
+  shield: { count: 16, hp: 0.95, spd: 1.05, r: 0.22, armor: 0, guard: 4, gold: 1.2 },   // 보호막이 공격 4번을 막음
+  escort: { count: 0, hp: 0.35, spd: 0.55, r: 0.15, armor: 0, gold: 0.3 },    // 보스 호위기
   boss: { count: 1, hp: 4.5, spd: 0.55, r: 0.42, armor: 0.3 },
 };
+const HEAL_EVERY = 2, HEAL_RANGE = 1.3, HEAL_AMT = 0.08;
+
+// 보스 기술: 예고(CAST_TIME) 뒤에 발동. gap = 다음 기술까지 쉬는 시간
+const CAST_TIME = 1;
+const SKILLS = {
+  dash: { name: '돌격', desc: '갑자기 빨라져 포탑을 따돌려요' },
+  call: { name: '호위기 호출', desc: '호위기가 살아 있으면 보스가 받는 피해가 절반이에요' },
+  wall: { name: '방어막', desc: '3초 동안 피해를 거의 막아요' },
+  emp: { name: '전자 폭풍', desc: '포탑 몇 대가 3초 동안 멈춰요' },
+  fix: { name: '긴급 수리', desc: '체력을 조금 회복해요' },
+};
+// 10웨이브마다 다른 보스. 110웨이브부터는 다시 처음 보스부터 돌아와요
+const BOSSES = [
+  { name: '돌격함', look: 'dash', skills: ['dash'], gap: 5, hp: 1 },
+  { name: '벌떼 모함', look: 'call', skills: ['call'], gap: 8, hp: 0.85 },
+  { name: '방패 전함', look: 'wall', skills: ['wall'], gap: 6, hp: 0.8 },
+  { name: '교란함', look: 'emp', skills: ['emp'], gap: 5, hp: 0.9 },
+  { name: '수리 요새', look: 'fix', skills: ['fix'], gap: 7, hp: 0.85 },
+  { name: '돌격 모함', look: 'dash', elite: true, skills: ['call', 'dash'], gap: 4.5, hp: 0.85 },
+  { name: '침묵의 전함', look: 'wall', elite: true, skills: ['emp', 'wall'], gap: 4.5, hp: 0.8 },
+  { name: '불멸 모함', look: 'call', elite: true, skills: ['call', 'fix'], gap: 5, hp: 0.8 },
+  { name: '폭풍 교란함', look: 'emp', elite: true, skills: ['emp', 'dash'], gap: 4.5, hp: 0.85 },
+  { name: '성운 포식자', look: 'final', skills: ['call', 'emp', 'wall', 'dash'], gap: 4, hp: 0.48 },
+];
+function bossInfo(w) { return BOSSES[(Math.floor(w / 10) - 1 + BOSSES.length) % BOSSES.length]; }
 
 let rng = Math.random;
 
@@ -65,18 +95,29 @@ function baseHp(w) { return 10 * (1 + 0.35 * (w - 1)) * Math.pow(HP_GROWTH, w - 
 function isBoss(w) { return w % 10 === 0; }
 function waveKind(w) {
   if (isBoss(w)) return 'boss';
-  return ['normal', 'fast', 'armor', 'normal', 'swarm', 'fast', 'armor', 'normal', 'swarm'][(w % 10) - 1];
+  const i = (w % 10) - 1;
+  if (w < 10) return ['normal', 'fast', 'armor', 'normal', 'swarm', 'fast', 'armor', 'normal', 'swarm'][i];
+  if (w < 20) return ['normal', 'fast', 'armor', 'heal', 'swarm', 'fast', 'armor', 'heal', 'swarm'][i];
+  if (w < 30) return ['normal', 'fast', 'split', 'heal', 'swarm', 'armor', 'split', 'heal', 'swarm'][i];
+  return ['normal', 'shield', 'fast', 'split', 'heal', 'armor', 'shield', 'swarm', 'split'][i];
 }
 function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold); }
-function spawnEnemy(S, kind) {
-  const k = KIND[kind], w = S.wave;
-  const fin = kind === 'boss' && w === FINAL_WAVE;
-  const hp = baseHp(w) * k.hp * (kind === 'boss' ? (1 + w / 40) : 1) * (fin ? 1.6 : 1);
-  S.enemies.push({ id: S.nextId++, kind, s: 0, hp, max: hp, spd: fin ? k.spd * 0.8 : k.spd, r: fin ? k.r * 1.25 : k.r,
-    armor: k.armor, slowT: 0, slowF: 0, boss: kind === 'boss', final: fin, hit: 0 });
+function spawnEnemy(S, kind, at) {
+  const k = KIND[kind], w = S.wave, boss = kind === 'boss';
+  const fin = boss && w === FINAL_WAVE, info = boss ? bossInfo(w) : null;
+  const hp = baseHp(w) * k.hp * (boss ? (1 + w / 40) * info.hp : 1) * (fin ? 1.6 : 1);
+  const e = { id: S.nextId++, kind, s: at || 0, hp, max: hp, spd: fin ? k.spd * 0.8 : k.spd, r: fin ? k.r * 1.25 : k.r,
+    armor: k.armor, slowT: 0, slowF: 0, boss, final: fin, hit: 0 };
+  if (k.guard) e.guard = k.guard;
+  if (kind === 'heal') e.healT = HEAL_EVERY;
+  if (boss) Object.assign(e, { name: info.name, look: info.look, elite: !!info.elite, skills: info.skills, gap: info.gap,
+    skillI: 0, nextT: 3, cast: null, castT: 0, dashT: 0, wallT: 0 });
+  S.enemies.push(e);
+  return e;
 }
 function startWave(S) {
   const kind = waveKind(S.wave);
+  for (const u of S.units) u.stunT = 0;
   S.spawnKind = kind; S.enemies = []; S.shots = [];
   if (kind === 'boss') {
     S.phase = 'boss'; S.t = BOSS_TIME; S.spawnLeft = 0;
@@ -134,17 +175,77 @@ function addUnit(S, type, tier, c, r) {
 // ================= 전투 =================
 function damage(S, e, amt, ignoreArmor) {
   if (e.hp <= 0) return;
+  if (e.guard > 0) {   // 보호막: 세기와 상관없이 한 번에 하나씩 깎임
+    e.guard--; e.hit = 0.08;
+    if (!e.guard) { const [x, y] = pathPos(e.s); ev(S, { t: 'guardBreak', x, y }); }
+    return;
+  }
+  if (e.boss) {
+    if (e.wallT > 0) amt *= 0.15;
+    if (guarded(S, e)) amt *= 0.5;
+  }
   const d = ignoreArmor ? amt : amt * (1 - e.armor);   // 장갑: 피해를 비율로 줄임 (레일건은 무시)
   e.hp -= d; e.hit = 0.08;
   if (e.hp <= 0) kill(S, e);
 }
+function guarded(S, e) { return e.boss && S.enemies.some(o => o.kind === 'escort' && o.hp > 0); }
+// 보스 기술 진행: 쉬기 → 예고 → 발동
+function stepBoss(S, e, dt) {
+  if (e.dashT > 0) e.dashT -= dt;
+  if (e.wallT > 0) e.wallT -= dt;
+  if (e.cast) {
+    e.castT -= dt;
+    if (e.castT <= 0) { const k = e.cast; e.cast = null; e.nextT = e.gap; useSkill(S, e, k); }
+    return;
+  }
+  e.nextT -= dt;
+  if (e.nextT <= 0) {
+    e.cast = e.skills[e.skillI++ % e.skills.length]; e.castT = CAST_TIME;
+    ev(S, { t: 'bossCast', k: e.cast });
+  }
+}
+function useSkill(S, e, k) {
+  const [x, y] = pathPos(e.s), out = { t: 'bossSkill', k, x, y };
+  if (k === 'dash') e.dashT = 1.4;
+  else if (k === 'wall') e.wallT = 3;
+  else if (k === 'fix') { const h = Math.min(e.max * 0.05, e.max - e.hp); e.hp += h; out.heal = h; }
+  else if (k === 'call') {
+    const have = S.enemies.filter(o => o.kind === 'escort' && o.hp > 0).length;
+    for (let i = have; i < 4; i++) spawnEnemy(S, 'escort', e.s + [-0.7, 0.7, -1.2, 1.2][i] + LOOP);
+  } else if (k === 'emp') {
+    const pool = S.units.slice(), n = Math.min(6, Math.ceil(pool.length * 0.3));
+    out.hits = [];
+    for (let i = 0; i < n; i++) {
+      const u = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+      u.stunT = 3; out.hits.push([u.c + 0.5, u.r + 0.5]);
+    }
+  }
+  ev(S, out);
+}
+function stepHealer(S, e, dt) {
+  e.healT -= dt;
+  if (e.healT > 0) return;
+  e.healT = HEAL_EVERY;
+  const [x, y] = pathPos(e.s); let any = false;
+  for (const o of S.enemies) {
+    if (o === e || o.hp <= 0 || o.hp >= o.max || o.kind === 'heal') continue;
+    const [ox, oy] = pathPos(o.s);
+    if (Math.hypot(ox - x, oy - y) <= HEAL_RANGE) { o.hp = Math.min(o.max, o.hp + o.max * HEAL_AMT); any = true; }
+  }
+  if (any) ev(S, { t: 'heal', x, y, rad: HEAL_RANGE });
+}
 function kill(S, e) {
   S.kills++;
-  const g = killGold(S, S.wave) * (e.boss ? 30 : 1);
+  const g = killGold(S, S.wave) * (e.boss ? 30 : KIND[e.kind].gold || 1);
   S.gold += g;
   const [x, y] = pathPos(e.s);
   ev(S, { t: 'kill', x, y, boss: e.boss, gold: g });
-  if (e.boss) bossReward(S, S.wave);
+  if (e.kind === 'split') for (const d of [-0.18, 0.18]) spawnEnemy(S, 'bit', Math.max(0, e.s + d));
+  if (e.boss) {
+    // 보스가 터지면 호위기도 함께 터져요
+    for (const o of S.enemies) if (o.kind === 'escort' && o.hp > 0) { o.hp = 0; const [ox, oy] = pathPos(o.s); ev(S, { t: 'kill', x: ox, y: oy, boss: false, gold: 0 }); }
+    bossReward(S, S.wave);
+  }
 }
 function bossReward(S, w) {
   if (!S.bossFirst[w]) {
@@ -200,7 +301,9 @@ function inRange(S, u, st) {
 function unitFire(S, u, st) {
   const list = inRange(S, u, st);
   if (!list.length) return false;
-  list.sort((a, b) => (b[0].boss - a[0].boss) || (a[1] - b[1]));
+  // 보스 먼저. 단, 호위기가 보스를 지키는 동안은 호위기부터
+  const prio = e => e.kind === 'escort' ? 2 : e.boss ? 1 : 0;
+  list.sort((a, b) => (prio(b[0]) - prio(a[0])) || (a[1] - b[1]));
   const [e, , ex, ey] = list[0];
   const ux = u.c + 0.5, uy = u.r + 0.5;
   u.ang = Math.atan2(ey - uy, ex - ux);
@@ -305,7 +408,7 @@ function step(S, dt) {
   if (S.phase === 'wave' && S.spawnLeft > 0) {
     S.spawnT -= dt;
     if (S.spawnT <= 0) {
-      spawnEnemy(S, S.spawnKind); S.spawnLeft--;
+      spawnEnemy(S, S.spawnKind === 'heal' && S.spawnLeft % 4 !== 2 ? 'normal' : S.spawnKind); S.spawnLeft--;
       S.spawnT = S.spawnKind === 'swarm' ? 0.32 : 0.6;
     }
   }
@@ -313,13 +416,16 @@ function step(S, dt) {
   for (const e of S.enemies) {
     if (e.hp <= 0) continue;
     let sp = e.spd;
-    if (e.slowT > 0) { e.slowT -= dt; sp *= 1 - e.slowF; }
+    if (e.slowT > 0) { e.slowT -= dt; if (!(e.dashT > 0)) sp *= 1 - e.slowF; }
+    if (e.dashT > 0) sp *= 4;
+    if (e.boss) stepBoss(S, e, dt); else if (e.kind === 'heal') stepHealer(S, e, dt);
     e.s += sp * dt;
     if (e.hit > 0) e.hit -= dt;
   }
   // 포탑 공격
   for (const u of S.units) {
     if (u.flash > 0) u.flash -= dt;
+    if (u.stunT > 0) { u.stunT -= dt; continue; }
     u.cdT -= dt;
     if (u.cdT <= 0) {
       const st = unitStats(S, u);
@@ -340,7 +446,7 @@ function step(S, dt) {
       b.x = b.sx + (b.tx - b.sx) * k; b.y = b.sy + (b.ty - b.sy) * k;
       if (k >= 1) {
         b.dead = true;
-        for (const e of S.enemies) {
+        for (const e of S.enemies.slice()) {   // 맞아서 새로 갈라진 조각은 이번 폭발에 안 맞게
           if (e.hp <= 0) continue;
           const [x, y] = pathPos(e.s);
           if (Math.hypot(x - b.tx, y - b.ty) <= b.splash) damage(S, e, b.dmg);
@@ -393,6 +499,7 @@ function loadSave(str) {
 const API = {
   serialize, loadSave,
   N, LOOP, FINAL_WAVE, PITY, WAVE_TIME, BOSS_TIME, PREP_TIME, MAX_DT, TIERS, DMG_MUL, TYPES, KIND,
+  SKILLS, BOSSES, CAST_TIME, bossInfo, guarded, spawnEnemy,
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
   unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, maxSpeed, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
