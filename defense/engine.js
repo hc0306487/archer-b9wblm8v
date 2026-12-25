@@ -8,7 +8,7 @@ const LOOP = 28;             // 궤도 한 바퀴 길이(칸)
 const WAVE_TIME = 30, BOSS_TIME = 45, PREP_TIME = 1.5;
 const MAX_DT = 0.25;
 const FINAL_WAVE = 100;      // 100웨이브 최종 보스를 잡으면 엔딩         // 한 번에 진행하는 최대 시간. 오래 멈췄다 돌아와도 밀린 시간을 몰아서 계산하지 않음
-let HP_GROWTH = 1.218, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
+let HP_GROWTH = 1.227, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
 
 const TIERS = [
   { name: '일반', col: '#cfd8e3' },
@@ -75,6 +75,7 @@ function newState() {
     res: { gold: 0, gem: 0, speed: 0 },
     bossFirst: {}, kills: 0, nextId: 1, events: [], pity: 0, ended: false, playT: 0,
   };
+  S.ults = ULTS.map(() => ({ lv: 0, cd: 0 })); S.hole = null; S.chronoT = 0; S.goldT = 0; S.goldMul = 1;
   for (let i = 0; i < 3; i++) addUnit(S, (rng() * TYPES.length) | 0, 0);
   return S;
 }
@@ -101,7 +102,7 @@ function waveKind(w) {
   if (w < 30) return ['normal', 'fast', 'split', 'heal', 'swarm', 'armor', 'split', 'heal', 'swarm'][i];
   return ['normal', 'shield', 'fast', 'split', 'heal', 'armor', 'shield', 'swarm', 'split'][i];
 }
-function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold); }
+function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold) * (S.goldT > 0 ? S.goldMul : 1); }
 function spawnEnemy(S, kind, at) {
   const k = KIND[kind], w = S.wave, boss = kind === 'boss';
   const fin = boss && w === FINAL_WAVE, info = boss ? bossInfo(w) : null;
@@ -118,6 +119,7 @@ function spawnEnemy(S, kind, at) {
 function startWave(S) {
   const kind = waveKind(S.wave);
   for (const u of S.units) u.stunT = 0;
+  S.hole = null; S.chronoT = 0;
   S.spawnKind = kind; S.enemies = []; S.shots = [];
   if (kind === 'boss') {
     S.phase = 'boss'; S.t = BOSS_TIME; S.spawnLeft = 0;
@@ -250,7 +252,7 @@ function kill(S, e) {
 function bossReward(S, w) {
   if (!S.bossFirst[w]) {
     S.bossFirst[w] = true;
-    const g = Math.floor(10 + w / 2);
+    const g = 15 + w;
     S.gems += g; ev(S, { t: 'bossFirst', wave: w, gems: g });
     // 첫 보스 선물: 전설 포탑 하나 (자리가 없으면 보석 대신)
     if (w === 10) {
@@ -418,10 +420,13 @@ function step(S, dt) {
     let sp = e.spd;
     if (e.slowT > 0) { e.slowT -= dt; if (!(e.dashT > 0)) sp *= 1 - e.slowF; }
     if (e.dashT > 0) sp *= 4;
+    if (S.chronoT > 0) sp *= e.boss ? 0.65 : 0.3;
+    if (S.hole && !e.boss && Math.abs(loopDiff(S.hole.s, e.s)) <= HOLE_RANGE) sp *= 0.1;
     if (e.boss) stepBoss(S, e, dt); else if (e.kind === 'heal') stepHealer(S, e, dt);
     e.s += sp * dt;
     if (e.hit > 0) e.hit -= dt;
   }
+  stepUlts(S, dt);
   // 포탑 공격
   for (const u of S.units) {
     if (u.flash > 0) u.flash -= dt;
@@ -462,12 +467,108 @@ function step(S, dt) {
   else if (S.t <= 0) failWave(S);
 }
 
+// ================= 자동 궁극 무기 =================
+// 보석으로 열면 충전(cd초)될 때마다 저절로 발동. 피해는 전체 포탑의 초당 피해(전투력)에 비례해서 끝까지 쓸모 있어요
+const ULTS = [
+  { id: 'bolt', name: '연쇄 번개', desc: '적 여럿에게 번개가 이어져요', cd: 10 },
+  { id: 'hole', name: '블랙홀', desc: '모여 있는 적을 한곳으로 빨아들여요', cd: 24 },
+  { id: 'strike', name: '위성 포격', desc: '가장 튼튼한 적을 내리쳐요. 보호막도 부숴요', cd: 18 },
+  { id: 'chrono', name: '시간 정지장', desc: '모든 적이 아주 느려져요. 보스는 절반만', cd: 30 },
+  { id: 'gold', name: '황금 폭풍', desc: '잠시 동안 골드를 더 많이 얻어요', cd: 40 },
+];
+const ULT_MAX = 10, ULT_UNLOCK = [20, 40, 60, 90, 120];
+const HOLE_TIME = 3, HOLE_RANGE = 2.2;
+function ultOwned(S) { return S.ults.filter(u => u.lv > 0).length; }
+function ultCost(S, i) {
+  const lv = S.ults[i].lv;
+  return lv >= ULT_MAX ? Infinity : lv ? 10 + 8 * lv : ULT_UNLOCK[ultOwned(S)];
+}
+function buyUlt(S, i) {
+  const u = S.ults[i]; if (!u) return false;
+  const c = ultCost(S, i);
+  if (!(S.gems >= c)) return false;
+  S.gems -= c; u.lv++;
+  if (u.lv === 1) u.cd = 2;
+  ev(S, { t: 'ultUp', i, lv: u.lv });
+  return true;
+}
+// 레벨별 수치 (화면 설명에도 그대로 씀)
+function ultStats(i, lv) {
+  const m = 1 + 0.15 * (lv - 1);
+  switch (ULTS[i].id) {
+    case 'bolt': return { mul: 0.25 * m, targets: 5 + Math.floor(lv / 2) };
+    case 'hole': return { mul: 0.25 * m };
+    case 'strike': return { mul: 2 * m };
+    case 'chrono': return { dur: 3 + 0.3 * (lv - 1), slow: 70 };
+    default: return { dur: 8 + 0.8 * (lv - 1), gold: 2 + 0.1 * (lv - 1) };
+  }
+}
+function totalDps(S) { let p = 0; for (const u of S.units) p += unitStats(S, u).dps; return p; }
+function loopDiff(a, b) { return ((a - b) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2; }   // 궤도에서 b→a 가까운 쪽 거리
+function fireUlt(S, i) {
+  const live = S.enemies.filter(e => e.hp > 0), st = ultStats(i, S.ults[i].lv), id = ULTS[i].id;
+  if (!live.length) return false;
+  const out = { t: 'ult', id };
+  if (id === 'bolt') {
+    const P = totalDps(S) * st.mul, pts = [];
+    let cur = live[Math.floor(rng() * live.length)]; const hit = new Set();
+    while (cur && hit.size < st.targets) {
+      hit.add(cur); pts.push(pathPos(cur.s));
+      const [cx, cy] = pathPos(cur.s); let best = null, bd = 1e9;
+      for (const o of live) { if (hit.has(o)) continue; const [ox, oy] = pathPos(o.s), d = Math.hypot(ox - cx, oy - cy); if (d < bd) { bd = d; best = o; } }
+      cur = best;
+    }
+    for (const e of hit) damage(S, e, P);
+    out.pts = pts;
+  } else if (id === 'hole') {
+    let best = null, bn = 0;
+    for (const e of live) { const n = live.filter(o => Math.abs(loopDiff(o.s, e.s)) <= HOLE_RANGE).length + (e.boss ? 3 : 0); if (n > bn) { bn = n; best = e; } }
+    if (bn < 3) return false;   // 모인 적이 없으면 기다림
+    S.hole = { s: best.s, t: HOLE_TIME, tick: 0, mul: st.mul };
+  } else if (id === 'strike') {
+    const e = live.reduce((a, b) => b.hp > a.hp ? b : a), P = totalDps(S) * st.mul, [x, y] = pathPos(e.s);
+    for (const o of live) {
+      const [ox, oy] = pathPos(o.s);
+      if (o !== e && Math.hypot(ox - x, oy - y) > 1) continue;
+      if (o.guard) o.guard = 0;
+      damage(S, o, o === e ? P : P * 0.5, true);
+    }
+    out.x = x; out.y = y;
+  } else if (id === 'chrono') S.chronoT = st.dur;
+  else { S.goldT = st.dur; S.goldMul = st.gold; }
+  ev(S, out);
+  return true;
+}
+function stepUlts(S, dt) {
+  if (S.chronoT > 0) S.chronoT -= dt;
+  if (S.goldT > 0) S.goldT -= dt;
+  S.ults.forEach((u, i) => {
+    if (!u.lv) return;
+    if (u.cd > 0) u.cd -= dt;
+    if (u.cd <= 0) { if (fireUlt(S, i)) u.cd = ULTS[i].cd; else u.cd = 0.5; }
+  });
+  const h = S.hole;
+  if (!h) return;
+  h.t -= dt; h.tick -= dt;
+  const boom = h.tick <= 0; if (boom) h.tick = 0.25;
+  const P = boom ? totalDps(S) * h.mul * 0.25 : 0;
+  for (const e of S.enemies.slice()) {
+    if (e.hp <= 0) continue;
+    const d = loopDiff(h.s, e.s);
+    if (Math.abs(d) > HOLE_RANGE) continue;
+    if (!e.boss) e.s += Math.sign(d) * Math.min(Math.abs(d), 1.6 * dt);
+    if (boom) damage(S, e, P);
+  }
+  if (h.t <= 0) S.hole = null;
+}
+
 // ================= 저장 =================
 function serialize(S) {
   return JSON.stringify({
     v: 1, wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
     units: S.units.map(u => ({ type: u.type, tier: u.tier, c: u.c, r: u.r })),
     ups: S.ups, res: S.res, bossFirst: S.bossFirst, pity: S.pity, ended: S.ended, playT: S.playT, nTypes: TYPES.length,
+    ults: S.ults.map(u => u.lv),
   });
 }
 function num(x, d) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : d; }
@@ -490,8 +591,11 @@ function loadSave(str) {
     S.ups = TYPES.map((_, i) => ({ atk: num(o.ups[i] && o.ups[i].atk, 0) | 0, spd: Math.min(SPD_MAX, num(o.ups[i] && o.ups[i].spd, 0) | 0) }));
     const r = o.res || {};
     for (const k in RES_MAX) S.res[k] = Math.min(RES_MAX[k], num(r[k], 0) | 0);
+    if (Array.isArray(o.ults)) S.ults.forEach((u, i) => { u.lv = Math.min(ULT_MAX, num(o.ults[i], 0) | 0); u.cd = u.lv ? ULTS[i].cd / 2 : 0; });
     S.bossFirst = {};
     if (o.bossFirst && typeof o.bossFirst === 'object') for (const k in o.bossFirst) if (o.bossFirst[k] === true) S.bossFirst[k] = true;
+    // 궁극 무기가 생기기 전 저장: 이미 잡은 보스의 늘어난 보석(차액)을 한 번 채워 줘요
+    if (!Array.isArray(o.ults)) for (const k in S.bossFirst) S.gems += 5 + Math.ceil(+k / 2) || 0;
     return S;
   } catch (e) { return newState(); }
 }
@@ -499,6 +603,7 @@ function loadSave(str) {
 const API = {
   serialize, loadSave,
   N, LOOP, FINAL_WAVE, PITY, WAVE_TIME, BOSS_TIME, PREP_TIME, MAX_DT, TIERS, DMG_MUL, TYPES, KIND,
+  ULTS, ULT_MAX, ultCost, buyUlt, ultStats, ultOwned, fireUlt, totalDps, HOLE_TIME, HOLE_RANGE,
   SKILLS, BOSSES, CAST_TIME, bossInfo, guarded, spawnEnemy,
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
   unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, maxSpeed, damageEnemy: damage,

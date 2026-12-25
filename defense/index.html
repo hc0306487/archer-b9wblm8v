@@ -189,6 +189,20 @@ p{margin:0;line-height:1.6;color:var(--dim)}
 #quick{position:absolute;right:8px;top:14px;display:grid;gap:8px;z-index:3}
 .qb{width:44px;height:44px;border-radius:13px;background:rgba(10,14,24,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line2);font-size:11px;font-weight:800;line-height:1.1;color:var(--ink)}
 .qb.on{border-color:#ffd36b;color:#ffd36b;box-shadow:0 0 12px rgba(255,200,80,.35)}
+/* 궁극 무기 칸 5개 */
+#arms{flex:none;display:flex;justify-content:center;gap:9px;padding:2px 12px 6px}
+.ar{position:relative;width:46px;height:46px;border-radius:13px;background:#0d1226;border:1.5px solid color-mix(in srgb,var(--c) 75%,#000);color:var(--c);display:grid;place-items:center;overflow:visible}
+.ar svg{width:25px;height:25px;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 70%,transparent))}
+.ar .cd{position:absolute;inset:0;border-radius:11px;background:conic-gradient(transparent var(--p,100%),rgba(4,6,14,.74) 0)}
+.ar em{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font-style:normal;font-size:9px;font-weight:900;line-height:1.3;padding:0 5px;border-radius:5px;background:#1c2444;color:#dfe6ff;white-space:nowrap}
+.ar em .ic.m{width:6px;height:6px;margin-right:4px;vertical-align:0;box-shadow:none}
+#panel .up small{word-break:keep-all}
+.ar.lock{border:1.5px dashed #3a4468;color:#5d678c} .ar.lock svg{filter:none}
+.ar.fire{animation:fire .6s ease-out}
+.ar.buy{border-color:#ffd36b;border-style:solid}
+@keyframes fire{0%{transform:scale(1.3);box-shadow:0 0 26px var(--c)}100%{transform:none}}
+.uic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,#0d1226);border:1px solid color-mix(in srgb,var(--c) 55%,#000)}
+.uic svg{width:24px;height:24px}
 #res{display:flex;gap:8px;align-items:center;justify-content:flex-start;padding:4px 12px 0}
 .cur{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;background:rgba(10,14,26,.85);border:1px solid #2a3355;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
 .cur .ic{width:14px;height:14px} .cur .ic.m{width:12px;height:12px}
@@ -253,6 +267,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
     <div id="tilt"><canvas id="cv"></canvas></div>
     <div id="quick"><button class="qb" id="speedBtn">1×</button><button class="qb" id="qSound">소리</button><button class="qb" id="qHelp">?</button></div>
   </div>
+  <div id="arms"></div>
   <div id="res"><div class="cur" id="goldTxt"><i class="ic g"></i>0</div><div class="cur" id="gemTxt"><i class="ic m"></i>0</div><div id="powTxt"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg><span>전투력</span>0</div></div>
   <div id="deck"></div>
   <div id="nav">
@@ -307,6 +322,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
         <li><b>강화</b>: 골드로 포탑 종류별 공격력(단계마다 1.15배)과 공격 속도를 올려요.</li>
         <li><b>뽑기</b>: 보석으로 새 포탑을 뽑아요. 같은 종류·같은 등급 두 개는 <b>자동으로</b> 한 등급 위 포탑이 돼요.</li>
         <li><b>연구</b>: 골드 획득, 보석 획득을 늘리고 2배속을 열어요.</li>
+        <li><b>궁극 무기</b>: 전장 아래 다섯 칸이에요. 보석으로 열면 충전될 때마다 저절로 터져요. 전투력이 오르면 무기도 함께 세져요.</li>
         <li>10웨이브마다 보스가 나와요. 처음 잡으면 보석을 많이 줘요. <b>첫 보스</b>를 잡으면 전설 포탑을 선물로 줘요.</li>
         <li>보스마다 <b>다른 기술</b>을 써요. 고리가 줄어들면 곧 기술이 나온다는 뜻이에요.</li>
         <li>14웨이브부터 회복시키는 적, 갈라지는 적, 보호막을 두른 적이 차례로 나와요. <b>도감</b>에서 볼 수 있어요.</li>
@@ -379,6 +395,11 @@ function sfx(k) {
     case 'sell': tone(400, 0.1, 'triangle', 0.07, 200); break;
     case 'fail': tone(220, 0.25, 'square', 0.05, 110); break;
     case 'wave': tone(330, 0.15, 'sine', 0.07); tone(440, 0.2, 'sine', 0.07, null, 0.12); break;
+    case 'u_bolt': tone(1800, 0.2, 'sawtooth', 0.05, 200); tone(900, 0.25, 'square', 0.03, 120, 0.05); break;
+    case 'u_hole': tone(60, 1.2, 'sine', 0.12, 180); break;
+    case 'u_strike': tone(1200, 0.25, 'sawtooth', 0.05, 80); tone(90, 0.5, 'triangle', 0.12, 40, 0.12); break;
+    case 'u_chrono': tone(1200, 0.6, 'sine', 0.06, 300); break;
+    case 'u_gold': [880, 1108, 1318].forEach((f, i) => tone(f, 0.2, 'sine', 0.06, null, i * 0.07)); break;
     case 'cast': tone(240, 0.3, 'square', 0.04, 480); break;
     case 'boss': tone(110, 0.6, 'sawtooth', 0.08, 70); tone(82, 0.8, 'sawtooth', 0.06, 55, 0.3); break;
     case 'bossdie': tone(200, 0.5, 'sawtooth', 0.08, 40); tone(660, 0.3, 'sine', 0.08, 1320, 0.2); break;
@@ -930,6 +951,21 @@ function drawEnemy(g, e, x, y, t) {
   }
 }
 
+// 블랙홀: 검은 중심 + 도는 고리
+function drawHole(g) {
+  const h = S.hole; if (!h) return;
+  const [px, py] = pathPos(h.s), x = px * CS, y = py * CS, k = Math.min(1, (IDLE.HOLE_TIME - h.t) * 4, h.t * 3), R = CS * 0.85 * Math.max(0.01, k);
+  g.save(); g.translate(x, y);
+  g.globalCompositeOperation = 'lighter'; glowDot(g, 0, 0, R * 1.7, '#7a4dff');
+  g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const a = -animT * (5 - i * 0.3) + i * 2.1, r = R * (0.55 + i * 0.09);
+    g.strokeStyle = i % 3 ? 'rgba(170,130,255,.75)' : 'rgba(255,205,150,.9)'; g.lineWidth = CS * 0.04;
+    g.beginPath(); g.arc(0, 0, r, a, a + 1.7); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#020106'; g.beginPath(); g.arc(0, 0, R * 0.45, 0, TAU); g.fill();
+  g.strokeStyle = '#ffe2b8'; g.lineWidth = 1.5; g.stroke(); g.restore();
+}
 // ================= 그리기 =================
 let animT = 0;
 const FONT = () => getComputedStyle(document.body).fontFamily;
@@ -970,6 +1006,13 @@ function render() {
       glowDot(g, x + Math.cos(u.ang) * CS * m, y + Math.sin(u.ang) * CS * m, CS * (id === 'pulse' ? 0.16 : 0.24), id === 'pulse' ? '#ffd27a' : '#ff9b4a');
     }
   }
+  drawHole(g);
+  if (S.chronoT > 0) {   // 시간 정지장: 궤도 전체가 푸르게
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, S.chronoT * 2) * (0.75 + Math.sin(animT * 6) * 0.15);
+    g.strokeStyle = 'rgba(90,170,255,.22)'; g.lineWidth = CS * 0.8; g.strokeRect(CS / 2, CS / 2, CS * 7, CS * 7);
+    g.strokeStyle = 'rgba(190,230,255,.5)'; g.lineWidth = 1.5; g.setLineDash([3, 7]); g.strokeRect(CS / 2, CS / 2, CS * 7, CS * 7); g.restore();
+  }
+  if (S.goldT > 0) { g.save(); g.globalAlpha = Math.min(1, S.goldT) * (0.7 + Math.sin(animT * 5) * 0.2); g.strokeStyle = '#ffd24a'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, W - 4); g.restore(); }
   for (const e of S.enemies) { const [x, y] = enemyXY(e); drawEnemy(g, e, x * CS, y * CS, animT); }
   // 탄
   g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
@@ -1089,6 +1132,21 @@ function handleEvents() {
         if (e.k === 'fix') { burst(e.x, e.y, '#5dffa8', 16, 1.2); if (e.heal > 0) fx.push({ kind: 'txt', x: Math.min(7, Math.max(1, e.x)), y: Math.max(1, e.y), text: `+${fmt(e.heal)}`, col: '#7dffa8', life: 1, max: 1 }); }
         break;
       }
+      case 'ult': {
+        const i = IDLE.ULTS.findIndex(u => u.id === e.id), b = $('arms').children[i], col = ULT_COL[e.id];
+        if (b) { b.classList.remove('fire'); void b.offsetWidth; b.classList.add('fire'); }
+        sfx('u_' + e.id);
+        if (e.id === 'bolt') {
+          let px = N / 2, py = N / 2;
+          for (const [x, y] of e.pts) { fx.push({ kind: 'bolt', x1: px, y1: py, x2: x, y2: y, col, life: 0.4, max: 0.4 }); burst(x, y, col, 5, 1); px = x; py = y; }
+        } else if (e.id === 'strike') {
+          fx.push({ kind: 'beam', x1: e.x, y1: e.y - 9, x2: e.x, y2: e.y, col, w: 0.28, life: 0.5, max: 0.5, core: true });
+          fx.push({ kind: 'flash', x: e.x, y: e.y, col, rad: 1.4, life: 0.5, max: 0.5 }, { kind: 'ring', x: e.x, y: e.y, col, life: 0.5, max: 0.5, rad: 1.5 });
+          burst(e.x, e.y, col, 24, 2);
+        } else if (e.id !== 'hole') fx.push({ kind: 'ring', x: N / 2, y: N / 2, col, life: 0.7, max: 0.7, rad: 5 });
+        break;
+      }
+      case 'ultUp': toast(e.lv === 1 ? `${IDLE.ULTS[e.i].name} 획득! 충전되면 저절로 터져요` : `${IDLE.ULTS[e.i].name} Lv.${e.lv}`); sfx(e.lv === 1 ? 'win' : 'merge'); dirty = true; break;
       case 'guardBreak': fx.push({ kind: 'ring', x: e.x, y: e.y, col: '#8fe9ff', life: 0.3, max: 0.3, rad: 0.6 }); burst(e.x, e.y, '#8fe9ff', 6, 1); break;
       case 'heal': fx.push({ kind: 'ring', x: e.x, y: e.y, col: '#5dffa8', life: 0.5, max: 0.5, rad: e.rad }); break;
       case 'clear': fx.push({ kind: 'txt', x: N / 2, y: N / 2 - 0.6, text: `클리어 · 골드 +${fmt(e.gold)}`, col: '#f1c477', life: 1.2, max: 1.2 }); dirty = true; break;
@@ -1175,6 +1233,18 @@ function buildPanel() {
     rowS.appendChild(liveBtn('btn go', () => { if (up().spd >= IDLE.SPD_MAX) return '최대'; const [n, c] = plan('spd', i); return `+${Math.max(1, n)}단계<small>${GI}${fmt(c)}</small>`; },
       () => up().spd >= IDLE.SPD_MAX || !plan('spd', i)[0], () => { if (buyMany(i, 'spd')) sfx('draw'); }));
     box.appendChild(rowS);
+    return;
+  }
+  if (tab === 'ult') {
+    H('궁극 무기', '보석으로 열면 충전될 때마다 저절로 터져요');
+    IDLE.ULTS.forEach((U, i) => {
+      const u = () => S.ults[i], max = () => u().lv >= IDLE.ULT_MAX, row = el('div', 'up');
+      const ic = el('span', 'uic', ultIcon(U.id)); ic.style.setProperty('--c', ULT_COL[U.id]); row.appendChild(ic);
+      row.appendChild(live(el('div'), () => `<b>${U.name}<span class="lv">${u().lv ? 'Lv.' + u().lv : '잠김'}</span></b><small>${U.desc}<br>${U.cd}초마다 · ${ultText(i, Math.max(1, u().lv))}${u().lv && !max() ? `<br><span class="to">다음 → ${ultText(i, u().lv + 1)}</span>` : ''}</small>`));
+      row.appendChild(liveBtn('btn go', () => max() ? '최대' : `${u().lv ? '강화' : '열기'}<small>${MI}${IDLE.ultCost(S, i)}</small>`, () => max() || S.gems < IDLE.ultCost(S, i), () => IDLE.buyUlt(S, i)));
+      box.appendChild(row);
+    });
+    box.appendChild(el('div', 'note', '새 무기를 열 때마다 다음 무기의 값이 올라가요. 보석은 뽑기에도 쓰이니 나눠 써 보세요.'));
     return;
   }
   if (tab === 'up') H('강화', '골드로 포탑 종류마다 공격력과 속도를 올려요');
@@ -1337,6 +1407,7 @@ function refresh() {
     $('pityTxt').textContent = `전설 확정 ${IDLE.PITY - S.pity}회`;
     steps();
   }
+  updateArms();
   const open = !$('sheetScr').hidden;
   if (open && builtTab !== tab) buildPanel();
   const now = performance.now();
@@ -1366,6 +1437,39 @@ function updateDeck() {
     inn.appendChild(c._cv);
     inn.insertAdjacentHTML('beforeend', `<b>${T.name}</b><small>공격 ×${mulTxt(Math.pow(1.15, a))}</small>`);
   });
+}
+// 궁극 무기 칸: 충전이 시계 방향으로 차오르고, 누르면 무기 창이 열려요
+const ULT_COL = { bolt: '#7fd4ff', hole: '#a98bff', strike: '#ff7a4a', chrono: '#6fb0ff', gold: '#ffd24a' };
+const ULT_SVG = {
+  bolt: '<path d="M13 2 5 13h6l-1 9 9-12h-6z" fill="currentColor"/>',
+  hole: '<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9M4.5 6.5A9 9 0 0 1 8 4M19.5 17.5A9 9 0 0 1 16 20"/>',
+  strike: '<path d="M12 2v11M8 9l4 5 4-5M4 20c2-3 14-3 16 0M7 16l-3-2M17 16l3-2"/>',
+  chrono: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  gold: '<circle cx="12" cy="12" r="9"/><path d="M12 6.5l1.7 3.5 3.800.5-2.800 2.700.7 3.800-3.400-1.800-3.400 1.800.7-3.800L6.5 10.5l3.800-.5z" fill="currentColor"/>',
+};
+const ultIcon = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ULT_SVG[id]}</svg>`;
+function updateArms() {
+  const box = $('arms');
+  if (!box.children.length) IDLE.ULTS.forEach(U => {
+    const b = el('button', 'ar', `${ultIcon(U.id)}<span class="cd"></span><em></em>`);
+    b.style.setProperty('--c', ULT_COL[U.id]); b.setAttribute('aria-label', '궁극 무기 ' + U.name);
+    b.onclick = () => { unlockAudio(); openSheet('ult'); }; box.appendChild(b);
+  });
+  IDLE.ULTS.forEach((U, i) => {
+    const b = box.children[i], u = S.ults[i], c = IDLE.ultCost(S, i), p = u.lv ? Math.round((1 - Math.max(0, u.cd) / U.cd) * 100) : 100;
+    const k = [u.lv, p, c <= S.gems].join(); if (b._k === k) return; b._k = k;
+    b.classList.toggle('lock', !u.lv); b.classList.toggle('buy', !u.lv && c <= S.gems);
+    b.children[1].style.setProperty('--p', p + '%');
+    b.lastChild.innerHTML = u.lv ? 'Lv.' + u.lv : MI + c;
+  });
+}
+function ultText(i, lv) {
+  const a = IDLE.ultStats(i, lv), id = IDLE.ULTS[i].id;
+  if (id === 'bolt') return `적 ${a.targets}마리에게 전투력 ×${a.mul.toFixed(2)}`;
+  if (id === 'hole') return `${IDLE.HOLE_TIME}초 동안 초마다 전투력 ×${a.mul.toFixed(2)}`;
+  if (id === 'strike') return `전투력 ×${a.mul.toFixed(1)}`;
+  if (id === 'chrono') return `${a.dur.toFixed(1)}초 동안 ${a.slow}% 느리게`;
+  return `${a.dur.toFixed(1)}초 동안 골드 ×${a.gold.toFixed(1)}`;
 }
 // 할 수 있는 일이 있는 곳에 빨간 점
 function badges() {
@@ -1458,7 +1562,7 @@ buyN = { '1': 1, '10': 10, '0': 0 }[lsGet('nebula-idle-buy')] ?? 1;
 $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐');
 S = IDLE.loadSave(lsGet(SAVE_KEY));
 speed = IDLE.maxSpeed(S) >= 2 && lsGet('nebula-idle-speed') === '2' ? 2 : 1;
-updateDeck(); steps();
+updateDeck(); updateArms(); steps();
 layout();
 // 카드나 창 크기가 바뀌면 전장 크기를 다시 맞춰요
 if (window.ResizeObserver) { let lastH = 0, raf = 0; new ResizeObserver(() => { const h = $('stage').clientHeight; if (Math.abs(h - lastH) < 2) return; lastH = h; cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); }).observe($('stage')); }
