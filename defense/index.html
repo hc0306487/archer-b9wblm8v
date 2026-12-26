@@ -427,6 +427,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
         <li>14웨이브부터 회복시키는 적, 갈라지는 적, 보호막을 두른 적이 차례로 나와요. <b>도감</b>에서 볼 수 있어요.</li>
         <li><b>100웨이브 최종 보스</b>를 잡으면 그 난이도의 엔딩이에요. 그 뒤로도 계속 키울 수 있어요.</li>
         <li>뽑기 50번 안에 전설 이상이 <b>꼭 하나</b> 나와요.</li>
+        <li><b>자리 옮기기</b>: 포탑을 끌어서 원하는 칸에 놓아요. 한 칸에 <b>2개까지</b> 겹칠 수 있고, 꽉 찬 칸에 놓으면 서로 자리를 바꿔요. 끄는 동안 점선으로 사거리가 보여요.</li>
         <li>궤도에서 먼 가운데 칸 포탑은 사거리가 자동으로 늘어나 꼭 적에게 닿아요.</li>
         <li>보석은 웨이브를 깰 때 가끔 나와요.</li>
         <li>게임을 켜 둔 동안만 진행돼요. 화면을 끄거나 다른 앱으로 가면 멈춰요.</li>
@@ -1135,8 +1136,11 @@ function render() {
   // 게이트 숨쉬기
   g.save(); g.globalAlpha = 0.5 + Math.sin(animT * 3) * 0.3; glowDot(g, CS / 2, CS / 2, CS * 0.32, '#ff5a3c'); g.restore();
   // 포탑
+  stackUnits();
   for (const u of S.units) {
-    const sp = unitSprites(u.type, u.tier), x = (u.c + 0.5) * CS, y = (u.r + 0.5) * CS;
+    const lifted = drag && drag.on && drag.u === u, k = u.dx ? 0.8 : 1;
+    const sp = unitSprites(u.type, u.tier), x = (u.c + 0.5 + u.dx) * CS, y = (u.r + 0.5 + u.dx) * CS;
+    g.save(); g.translate(x, y); g.scale(k, k); g.translate(-x, -y); if (lifted) g.globalAlpha = 0.3;
     const rec = Math.max(0, u.flash || 0) / 0.08 * CS * 0.04, hx = x - Math.cos(u.ang) * rec, hy = y - Math.sin(u.ang) * rec;
     g.drawImage(sp.base, x - CS / 2, y - CS / 2, CS, CS);
     blit(g, sp.shadow, hx + CS * 0.04, hy + CS * 0.06, 1.4, u.ang);
@@ -1158,6 +1162,7 @@ function render() {
       const m = id === 'pulse' ? 0.56 : 0.44;
       glowDot(g, x + Math.cos(u.ang) * CS * m, y + Math.sin(u.ang) * CS * m, CS * (id === 'pulse' ? 0.16 : 0.24), id === 'pulse' ? '#ffd27a' : '#ff9b4a');
     }
+    g.restore();
   }
   drawHole(g);
   if (S.chronoT > 0) {   // 시간 정지장: 궤도 전체가 푸르게
@@ -1234,7 +1239,8 @@ function render() {
     }
     g.restore();
   }
-  if (S.phase === 'prep') {
+  drawDrag(g);
+  if (S.phase === 'prep' && !(drag && drag.on)) {
     const boss = IDLE.isBoss(S.wave);
     g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
     const bandG = g.createLinearGradient(0, 0, W, 0);
@@ -1246,6 +1252,39 @@ function render() {
     g.fillText(String(S.wave), W / 2, W / 2 + CS * 0.12);
     g.restore();
   }
+}
+
+// 겹친 두 포탑은 대각선으로 조금씩 비껴 그려요
+const STACK_OFF = 0.19;
+function stackUnits() {
+  const first = {};
+  for (const u of S.units) { const k = u.c * 10 + u.r, o = first[k]; if (o) { o.dx = -STACK_OFF; u.dx = STACK_OFF; } else { first[k] = u; u.dx = 0; } }
+}
+function nearUnit(gx, gy) {   // 누른 칸의 포탑. 겹쳐 있으면 손가락에 가까운 쪽
+  const d = u => Math.hypot(u.c + 0.5 + (u.dx || 0) - gx, u.r + 0.5 + (u.dx || 0) - gy);
+  return IDLE.unitsAt(S, Math.floor(gx), Math.floor(gy)).sort((a, b) => d(a) - d(b))[0] || null;
+}
+// 끄는 중: 놓을 칸, 거기서의 사거리, 손끝의 포탑
+let drag = null;   // { u, id, on, x, y, sx, sy, touch }
+const inPads = d => { const c = Math.floor(d.x), r = Math.floor(d.y); return c >= 1 && c <= 6 && r >= 1 && r <= 6 ? [c, r] : null; };
+function drawDrag(g) {
+  if (!drag || !drag.on) return;
+  if (!S.units.includes(drag.u)) { drag = null; return; }   // 끄는 사이에 합쳐졌으면 취소
+  const u = drag.u, at = inPads(drag), col = TIERS[u.tier].col;
+  g.save();
+  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1;
+  for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) g.strokeRect(c * CS + 2, r * CS + 2, CS - 4, CS - 4);
+  if (at) {
+    const [c, r] = at, same = c === u.c && r === u.r, n = same ? 0 : IDLE.unitsAt(S, c, r).length;
+    const hc = same ? '#cfd8e3' : n >= IDLE.STACK ? '#ffd36b' : '#59e38a';   // 초록: 놓기, 노랑: 자리 바꾸기
+    g.globalAlpha = 0.28; g.fillStyle = hc; g.fillRect(c * CS + 1, r * CS + 1, CS - 2, CS - 2);
+    g.globalAlpha = 1; g.strokeStyle = hc; g.lineWidth = 2.5; g.strokeRect(c * CS + 1, r * CS + 1, CS - 2, CS - 2);
+    const R = IDLE.unitStats(S, { ...u, c, r }).range * CS, x = (c + 0.5) * CS, y = (r + 0.5) * CS;
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]);
+  }
+  const sp = unitSprites(u.type, u.tier), x = drag.x * CS, y = (drag.y - (drag.touch ? 0.75 : 0)) * CS, s = CS * 1.25;   // 손가락에 가리지 않게 조금 위로
+  g.drawImage(sp.base, x - s / 2, y - s / 2, s, s); blit(g, sp.head, x, y, 1.75, u.ang);
+  g.restore();
 }
 
 // ================= 사건 처리 =================
@@ -1315,6 +1354,7 @@ function handleEvents() {
       case 'bountyWin': toast(`현상금 획득! 행운석 +${e.stones}${withBox}`, 2600); sfx('win'); dirty = true; break;
       case 'bountyLost': toast('현상금 보스가 달아났어요. 다음에 또 불러요'); dirty = true; break;
       case 'pick': dirty = true; break;
+      case 'move': fx.push({ kind: 'ring', x: e.x, y: e.y, col: e.how === 'swap' ? '#ffd36b' : '#59e38a', life: 0.35, max: 0.35, rad: 0.8 }); sfx('draw'); break;
       case 'exalt': {
         const c = TIERS[6].col; burst(e.x, e.y, c, 40, 2.5);
         fx.push({ kind: 'ring', x: e.x, y: e.y, col: c, life: 0.9, max: 0.9, rad: 4 }, { kind: 'flash', x: e.x, y: e.y, col: c, rad: 2, life: 0.6, max: 0.6 }); sfx('win'); dirty = true; break;
@@ -1446,9 +1486,9 @@ function buildPanel() {
     });
   } else if (tab === 'gacha') {
     const g = el('div', 'gacha');
-    const cost10 = () => { const k = Math.min(10, IDLE.freeCells(S).length); return k === 10 ? IDLE.SUMMON10_COST : IDLE.SUMMON_COST * k; };
+    const cost10 = () => { const k = Math.min(10, IDLE.room(S)); return k === 10 ? IDLE.SUMMON10_COST : IDLE.SUMMON_COST * k; };
     g.appendChild(liveBtn('btn main', () => `1회 뽑기<small>${MI}${IDLE.SUMMON_COST}</small>`,
-      () => S.gems < IDLE.SUMMON_COST || !IDLE.freeCells(S).length, () => doSummon(1)));
+      () => S.gems < IDLE.SUMMON_COST || !IDLE.room(S), () => doSummon(1)));
     g.appendChild(liveBtn('btn main', () => `10회 뽑기<small>${MI}${cost10() || IDLE.SUMMON10_COST}</small>`,
       () => !cost10() || S.gems < cost10(), () => doSummon(10)));
     box.appendChild(g);
@@ -1457,7 +1497,7 @@ function buildPanel() {
       return `<div class="t"><span>전설 이상 확정까지</span><b>${left}회</b></div><div class="bar"><i style="width:${S.pity / IDLE.PITY * 100}%"></i></div>`;
     }));
     box.appendChild(live(el('div', 'odds'), oddsHtml));
-    box.appendChild(live(el('div', 'note'), () => IDLE.freeCells(S).length ? `포탑 ${S.units.length} / 36 · 같은 종류·같은 등급 두 개는 자동으로 한 등급 위 포탑(종류는 무작위)이 돼요.<br>보석은 웨이브를 깰 때 가끔, 보스를 잡으면 꼭 나와요.` : '포탑 자리가 가득 찼어요. 신화 포탑은 더 합쳐지지 않아요.'));
+    box.appendChild(live(el('div', 'note'), () => IDLE.room(S) ? `포탑 ${S.units.length} / ${IDLE.MAX_UNITS} · 같은 종류·같은 등급 두 개는 자동으로 한 등급 위 포탑(종류는 무작위)이 돼요.<br>보석은 웨이브를 깰 때 가끔, 보스를 잡으면 꼭 나와요.` : '포탑 자리가 가득 찼어요. 신화 포탑은 더 합쳐지지 않아요.'));
   } else if (tab === 'res') {
     const list = [
       ['gold', '골드 탐지기', () => `골드 획득 +${S.res.gold * 10}%`, '단계마다 +10%'],
@@ -1527,7 +1567,7 @@ let rolling = false;
 function roll(i, slot) {
   const G = IDLE.GAMBLES[i], win = slot.querySelector('.win');
   if (rolling || S.stones < G.cost) return;
-  if (!IDLE.freeCells(S).length) { toast('포탑 자리가 가득 찼어요'); return; }
+  if (!IDLE.room(S)) { toast('포탑 자리가 가득 찼어요'); return; }
   rolling = true; slot.classList.remove('hit', 'miss'); slot.classList.add('roll'); win.textContent = '?';
   for (let k = 0; k < 6; k++) tone(300 + k * 70, 0.06, 'square', 0.03, null, k * 0.11);
   setTimeout(() => {
@@ -1603,7 +1643,7 @@ const PANELS = {
 };
 function changeDiff(d) {
   const n = IDLE.switchDiff(S, d); if (n === S) return;
-  S = n; save(); fx = []; picked = null; acc = 0; lastHud = ''; dirty = true;
+  S = n; save(); fx = []; picked = null; drag = null; acc = 0; lastHud = ''; dirty = true;
   closeSheet(); ['pauseScr', 'endScr', 'pickScr', 'revealScr'].forEach(hide); paused = false;
   toast(`${IDLE.DIFFS[d].name} 난이도 · ${S.wave}웨이브부터`);
 }
@@ -1650,7 +1690,7 @@ function updateSide() {
   };
   const bt = IDLE.bountyOf(S), wait = S.bountyCd > 0;
   set('bBounty', '#ffc23a', ICON.bounty, bt ? `${Math.ceil(bt.left / speed)}초` : wait ? mmss(S.bountyCd / speed) : '현상금', bt ? 'live' : wait ? 'wait' : '', !bt && !wait);
-  set('bGamble', '#38d99a', ICON.dice, `도박 ${S.stones}`, '', S.stones >= 3 && IDLE.freeCells(S).length > 0);
+  set('bGamble', '#38d99a', ICON.dice, `도박 ${S.stones}`, '', S.stones >= 3 && IDLE.room(S) > 0);
   set('bExalt', '#6ff5e6', ICON.exalt, '초월', '', [0, 1, 2, 3].some(i => IDLE.canExalt(S, i) || IDLE.canStar(S, i)));
   set('bRelic', '#a98bff', ICON.relic, `유물 ${S.relics.reduce((a, b) => a + b, 0)}`, '', false);
   const n = S.picks.length, p = $('pickBtn');
@@ -1718,7 +1758,7 @@ let endNewArm = false;
 function startOver() {
   S = IDLE.newState(); save();
   seen = []; lsSet('nebula-seen', '');
-  fx = []; picked = null; acc = 0; lastHud = ''; dirty = true;
+  fx = []; picked = null; drag = null; acc = 0; lastHud = ''; dirty = true;
   closeSheet(); ['pauseScr', 'newScr', 'endScr', 'pickScr'].forEach(hide); paused = false;
   toast('처음부터 새로 시작해요');
 }
@@ -1816,7 +1856,7 @@ function ultText(i, lv) {
 // 할 수 있는 일이 있는 곳에 빨간 점
 function badges() {
   const canUp = TYPES.some((_, i) => S.gold >= IDLE.upCost('atk', S.ups[i].atk));
-  const room = IDLE.freeCells(S).length;
+  const room = IDLE.room(S);
   const canG = S.gems >= IDLE.SUMMON_COST && room > 0;
   const k10 = Math.min(10, room), c10 = k10 === 10 ? IDLE.SUMMON10_COST : IDLE.SUMMON_COST * k10;
   const can10 = k10 > 0 && S.gems >= c10;
@@ -1831,25 +1871,46 @@ function pauseOff() { hide('pauseScr'); paused = false; }
 function closeSheet() { hide('sheetScr'); tab = ''; builtTab = ''; }
 
 // ================= 입력 =================
-cv.addEventListener('pointerdown', ev => {
-  unlockAudio();
-  // 눕힌 전장에서 누른 곳을 원래 칸으로 되돌려 계산
+// 눕힌 전장에서 누른 곳을 원래 칸으로 되돌려 계산
+function gridAt(ev) {
   const rect = $('tilt').getBoundingClientRect(), oy = rect.height * 0.62;
   const sx = ev.clientX - (rect.left + rect.width / 2), sy = ev.clientY - (rect.top + oy);
   const y = sy * PERSP / (PERSP * Math.cos(TILT) + sy * Math.sin(TILT)), x = sx * (PERSP - y * Math.sin(TILT)) / PERSP;
-  const gx = (x + rect.width / 2) / rect.width * N, gy = (y + oy) / rect.height * N;
-  const c = Math.floor(gx), r = Math.floor(gy);
+  return [(x + rect.width / 2) / rect.width * N, (y + oy) / rect.height * N];
+}
+cv.addEventListener('pointerdown', ev => {
+  unlockAudio();
+  if (drag) return;   // 두 번째 손가락은 무시
+  const [gx, gy] = gridAt(ev), u = nearUnit(gx, gy);
   // 적을 눌렀는지 먼저 확인 (가장 가까운 적, 손가락 크기 감안)
   let best = null, bd = 1e9;
   for (const e of S.enemies) {
     const [ex, ey] = enemyXY(e), d = Math.hypot(ex - gx, ey - gy);
     if (d < Math.max(e.r * 1.8, 0.45) && d < bd) { best = e; bd = d; }
   }
-  if (best) { picked = best; toast(`${enemyName(best)} · 체력 ${fmt(Math.max(0, Math.ceil(best.hp)))} / ${fmt(best.max)}`); return; }
-  picked = null;
-  const u = S.units.find(o => o.c === c && o.r === r);
-  if (u) { const st = IDLE.unitStats(S, u); toast(`${TIERS[u.tier].name} ${unitName(u.type, u.tier)} · 초당 피해 ${fmt(st.dps)}`); }
+  picked = best;
+  if (best) toast(`${enemyName(best)} · 체력 ${fmt(Math.max(0, Math.ceil(best.hp)))} / ${fmt(best.max)}`);
+  if (u) {
+    drag = { u, id: ev.pointerId, on: false, tap: !best, x: gx, y: gy, sx: ev.clientX, sy: ev.clientY, touch: ev.pointerType !== 'mouse' };
+    try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+  }
 });
+cv.addEventListener('pointermove', ev => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  if (!drag.on && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 8) { drag.on = true; picked = null; }
+  [drag.x, drag.y] = gridAt(ev);
+});
+cv.addEventListener('pointerup', ev => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  const d = drag, u = d.u; drag = null;
+  if (!S.units.includes(u)) return;
+  if (!d.on) { if (d.tap) { const st = IDLE.unitStats(S, u); toast(`${TIERS[u.tier].name} ${unitName(u.type, u.tier)} · 초당 피해 ${fmt(st.dps)}`); } return; }
+  [d.x, d.y] = gridAt(ev);
+  const at = inPads(d); if (!at) return;
+  const o = nearUnit(d.x, d.y);
+  if (IDLE.moveUnit(S, u.id, at[0], at[1], o && o.id)) save();
+});
+cv.addEventListener('pointercancel', ev => { if (drag && ev.pointerId === drag.id) drag = null; });
 function bind(id, fn) { $(id).addEventListener('click', () => { unlockAudio(); fn(); }); }
 bind('nUp', () => openSheet('up'));
 bind('nRes', () => openSheet('res'));

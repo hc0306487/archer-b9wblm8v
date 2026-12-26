@@ -194,15 +194,31 @@ function unitStats(S, u) {
   return { dmg, cd, range, dps: dmg / cd };
 }
 function pathDist(c, r) { const x = c + 0.5, y = r + 0.5; return Math.min(x - 0.5, 7.5 - x, y - 0.5, 7.5 - y); }
-function cellFree(S, c, r) { return !S.units.some(u => u.c === c && u.r === r); }
-function freeCells(S) {
-  const out = [];
-  for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) if (cellFree(S, c, r)) out.push([c, r]);
-  return out;
+const STACK = 2;             // 한 칸에 겹쳐 놓을 수 있는 포탑 수 (종류와 등급이 달라도 됨)
+const MAX_UNITS = 36 * STACK;
+function unitsAt(S, c, r) { return S.units.filter(u => u.c === c && u.r === r); }
+function room(S) { return Math.max(0, MAX_UNITS - S.units.length); }
+// 새 포탑이 놓일 수 있는 칸: 빈칸이 있으면 빈칸만, 없으면 하나만 놓인 칸
+function openCells(S) {
+  const by = [[], []];
+  for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) { const n = unitsAt(S, c, r).length; if (n < STACK) by[n].push([c, r]); }
+  return by[0].length ? by[0] : by[1];
+}
+// 끌어서 옮기기. 자리가 있으면 옮기고(겹치기 포함), 꽉 찬 칸이면 swapId 포탑(없으면 위에 놓인 포탑)과 자리를 바꿔요
+function moveUnit(S, id, c, r, swapId) {
+  const u = S.units.find(o => o.id === id);
+  if (!u || !(c >= 1 && c <= 6 && r >= 1 && r <= 6) || (u.c === c && u.r === r)) return null;
+  const there = unitsAt(S, c, r);
+  let how = 'move';
+  if (there.length >= STACK) { const o = there.find(x => x.id === swapId) || there[there.length - 1]; o.c = u.c; o.r = u.r; how = 'swap'; }
+  else if (there.length) how = 'stack';
+  u.c = c; u.r = r;
+  ev(S, { t: 'move', how, x: c + 0.5, y: r + 0.5 });
+  return how;
 }
 function addUnit(S, type, tier, c, r) {
   if (c == null) {
-    const f = freeCells(S); if (!f.length) return null;
+    const f = openCells(S); if (!f.length) return null;
     [c, r] = f[Math.floor(rng() * f.length)];
   }
   const u = { id: S.nextId++, c, r, type, tier, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 };
@@ -299,7 +315,7 @@ function bossReward(S, w) {
     openBoxes(S, DIFFS[S.diff].box);
     // 첫 보스 선물: 전설 포탑 하나 (자리가 없으면 보석 대신)
     if (w === 10) {
-      const u = freeCells(S).length ? addUnit(S, (rng() * TYPES.length) | 0, 4) : null;
+      const u = room(S) ? addUnit(S, (rng() * TYPES.length) | 0, 4) : null;
       if (u) ev(S, { t: 'gift', tier: 4, type: u.type, c: u.c, r: u.r }); else { S.gems += 40; ev(S, { t: 'gem', n: 40 }); }
     }
   } else { S.gems += 2; ev(S, { t: 'gem', n: 2 }); }
@@ -350,7 +366,7 @@ function unitFire(S, u, st, atBounty) {
   const prio = e => e.kind === 'escort' ? 2 : e.boss ? 1 : 0;
   list.sort((a, b) => (prio(b[0]) - prio(a[0])) || (a[1] - b[1]));
   const [e, , ex, ey] = list[0];
-  const ux = u.c + 0.5, uy = u.r + 0.5;
+  const ux = u.c + 0.5 + (u.dx || 0), uy = u.r + 0.5 + (u.dx || 0);   // dx: 겹친 포탑을 비껴 그린 만큼 (화면이 정함)
   u.ang = Math.atan2(ey - uy, ex - ux);
   u.flash = 0.08;
   const T = TYPES[u.type], col = TIERS[u.tier].col;
@@ -398,7 +414,7 @@ function unitFire(S, u, st, atBounty) {
 
 // 초월 포탑의 전용 공격
 function exaltFire(S, u, st, list, id, col) {
-  const ux = u.c + 0.5, uy = u.r + 0.5, [e, , ex, ey] = list[0];
+  const ux = u.c + 0.5 + (u.dx || 0), uy = u.r + 0.5 + (u.dx || 0), [e, , ex, ey] = list[0];
   if (id === 'pulse') {          // 폭풍 개틀링: 적 셋을 한꺼번에
     for (const [o] of list.slice(0, 3)) S.shots.push({ kind: 'bullet', x: ux, y: uy, tgt: o, spd: 14, dmg: st.dmg, col });
   } else if (id === 'mortar') {  // 초신성 박격포: 아주 넓게 터짐
@@ -434,9 +450,9 @@ function rollTier(S) {
   return 0;
 }
 function summon(S, n) {
-  const room = freeCells(S).length;
-  if (!room) { ev(S, { t: 'full' }); return 0; }
-  const k = Math.min(n, room);
+  const left = room(S);
+  if (!left) { ev(S, { t: 'full' }); return 0; }
+  const k = Math.min(n, left);
   const cost = (n === 10 && k === 10) ? SUMMON10_COST : SUMMON_COST * k;
   if (S.gems < cost) { ev(S, { t: 'nogem' }); return 0; }
   S.gems -= cost;
@@ -542,7 +558,7 @@ function gambleOdds(S, i) { return Math.min(100, GAMBLES[i].p + FAIL_UP * S.luck
 function gamble(S, i) {
   const G = GAMBLES[i]; if (!G) return null;
   if (S.stones < G.cost) return null;
-  if (!freeCells(S).length) { ev(S, { t: 'full' }); return null; }
+  if (!room(S)) { ev(S, { t: 'full' }); return null; }
   S.stones -= G.cost;
   if (rng() * 100 >= gambleOdds(S, i)) { S.luckFail[i]++; return { win: false }; }
   S.luckFail[i] = 0;
@@ -585,7 +601,7 @@ function pickCard(S, i) {
   else if (c.k === 'stone') S.stones += c.n;
   else if (c.k === 'gold') S.gold += c.n;
   else if (c.k === 'box') out.got = openBoxes(S, c.n);
-  else if (freeCells(S).length) { const u = addUnit(S, (rng() * TYPES.length) | 0, c.tier); out.tier = u.tier; out.type = u.type; }
+  else if (room(S)) { const u = addUnit(S, (rng() * TYPES.length) | 0, c.tier); out.tier = u.tier; out.type = u.type; }
   else { out.gems = c.tier === MYTH ? 120 : 40; S.gems += out.gems; }   // 자리가 없으면 보석으로
   return out;
 }
@@ -795,7 +811,7 @@ function loadRun(S, o) {
     // 예전 저장(포탑 5종)의 아크 코일은 남은 4종 중 하나로 바꿔 줘요
     if (u && u.type === 4 && !o.nTypes) u.type = (rng() * TYPES.length) | 0;
     if (!u || !(u.type >= 0 && u.type < TYPES.length) || !(u.tier >= 0 && u.tier < TIERS.length)) continue;
-    if (!(u.c >= 1 && u.c <= 6 && u.r >= 1 && u.r <= 6) || !cellFree(S, u.c, u.r)) continue;
+    if (!(u.c >= 1 && u.c <= 6 && u.r >= 1 && u.r <= 6) || unitsAt(S, u.c, u.r).length >= STACK) continue;
     if (u.tier === EXALT && exaltOf(S, u.type)) continue;
     const n = { id: S.nextId++, c: u.c, r: u.r, type: u.type | 0, tier: u.tier | 0, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 };
     if (n.tier === EXALT) n.star = int(u.star, STAR_MAX);
@@ -856,7 +872,7 @@ const API = {
   ULTS, ULT_MAX, ultCost, buyUlt, ultStats, ultOwned, fireUlt, totalDps, HOLE_TIME, HOLE_RANGE,
   SKILLS, BOSSES, CAST_TIME, bossInfo, guarded, spawnEnemy,
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
-  unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
+  unitStats, room, openCells, unitsAt, moveUnit, STACK, MAX_UNITS, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
   gemChance, oddsOf, MYTH, EXALT, DIFFS, switchDiff, RELICS, RELIC_MAX, openBoxes, relic,
   EXALTS, RECIPES, STAR_MAX, STAR_UP, exaltOf, setGoal, materials, canExalt, exalt, canStar, addStar,
