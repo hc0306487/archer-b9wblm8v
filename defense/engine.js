@@ -191,20 +191,22 @@ function unitStats(S, u) {
   let dmg = T.dmg * DMG_MUL[u.tier] * Math.pow(ATK_MUL, up.atk) * (1 + relic(S, 'atk'));
   if (u.tier === EXALT) dmg *= (1 + STAR_UP * (u.star || 0)) * (1 + relic(S, 'exalt'));
   const cd = T.cd * Math.pow(0.95, u.tier) * Math.pow(0.97, up.spd) / (1 + relic(S, 'spd'));
-  // 어느 칸에 놓여도 궤도의 한 구간(약 4~5칸)은 닿게: 궤도까지 거리 + 0.8 이상은 보장
-  const range = Math.max(T.range + 0.15 * u.tier, pathDist(u.c, u.r) + 0.8);
-  return { dmg, cd, range, dps: dmg / cd };
+  return { dmg, cd, range: rangeOf(u.type, u.tier), dps: dmg / cd };
 }
+// 사거리는 종류와 등급으로만 정해져요. 어디로 옮겨도 그대로예요
+function rangeOf(type, tier) { return TYPES[type].range + 0.15 * tier; }
+// 이 칸에서 궤도의 적을 쏠 수 있는지 (간신히 스치는 자리는 빼요)
+function reaches(type, tier, c, r) { return rangeOf(type, tier) >= pathDist(c, r) + 0.29; }
 function pathDist(c, r) { const x = c + 0.5, y = r + 0.5; return Math.min(x - 0.5, 7.5 - x, y - 0.5, 7.5 - y); }
 const STACK = 2;             // 한 칸에 겹쳐 놓을 수 있는 포탑 수 (종류와 등급이 달라도 됨)
 const MAX_UNITS = 36 * STACK;
 function unitsAt(S, c, r) { return S.units.filter(u => u.c === c && u.r === r); }
 function room(S) { return Math.max(0, MAX_UNITS - S.units.length); }
-// 새 포탑이 놓일 수 있는 칸: 빈칸이 있으면 빈칸만, 없으면 하나만 놓인 칸
-function openCells(S) {
-  const by = [[], []];
-  for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) { const n = unitsAt(S, c, r).length; if (n < STACK) by[n].push([c, r]); }
-  return by[0].length ? by[0] : by[1];
+// 새 포탑이 놓일 칸: 사거리가 닿는 빈칸 → 닿는 칸에 겹치기 → (닿는 자리가 없으면) 아무 자리
+function openCells(S, type, tier) {
+  const by = [[], [], [], []];
+  for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) { const n = unitsAt(S, c, r).length; if (n < STACK) by[n + (reaches(type, tier, c, r) ? 0 : 2)].push([c, r]); }
+  return by.find(l => l.length) || [];
 }
 // 끌어서 옮기기. 자리가 있으면 옮기고(겹치기 포함), 꽉 찬 칸이면 swapId 포탑(없으면 위에 놓인 포탑)과 자리를 바꿔요
 function moveUnit(S, id, c, r, swapId) {
@@ -219,8 +221,8 @@ function moveUnit(S, id, c, r, swapId) {
   return how;
 }
 function addUnit(S, type, tier, c, r) {
-  if (c == null) {
-    const f = openCells(S); if (!f.length) return null;
+  if (c == null || !reaches(type, tier, c, r)) {   // 합성으로 종류가 바뀌어 그 자리에서 안 닿으면 닿는 칸으로
+    const f = openCells(S, type, tier); if (!f.length) return null;
     [c, r] = f[Math.floor(rng() * f.length)];
   }
   const u = { id: S.nextId++, c, r, type, tier, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 };
@@ -484,7 +486,7 @@ function autoMerge(S) {
           const [a, b] = list;
           S.units = S.units.filter(o => o !== a && o !== b);
           const u = addUnit(S, (rng() * TYPES.length) | 0, tier + 1, a.c, a.r);
-          ev(S, { t: 'merge', x: a.c + 0.5, y: a.r + 0.5, x2: b.c + 0.5, y2: b.r + 0.5, tier: u.tier, col: TIERS[u.tier].col });
+          ev(S, { t: 'merge', x: u.c + 0.5, y: u.r + 0.5, x2: b.c + 0.5, y2: b.r + 0.5, tier: u.tier, col: TIERS[u.tier].col });
           merged = true;
         }
       }
@@ -522,7 +524,7 @@ function exalt(S, i) {
   S.units = S.units.filter(u => !mats.includes(u));
   const u = addUnit(S, i, EXALT, at.c, at.r); u.star = 0;
   if (S.goal === i) S.goal = -1;
-  ev(S, { t: 'exalt', i, x: at.c + 0.5, y: at.r + 0.5 });
+  ev(S, { t: 'exalt', i, x: u.c + 0.5, y: u.r + 0.5 });
   return true;
 }
 // 초월 강화: 같은 종류 신화 하나를 바치면 별 하나
@@ -807,7 +809,7 @@ function runData(S) {
     wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
     units: S.units.map(u => u.star ? { type: u.type, tier: u.tier, c: u.c, r: u.r, star: u.star } : { type: u.type, tier: u.tier, c: u.c, r: u.r }),
     ups: S.ups, res: S.res, bossFirst: S.bossFirst, pity: S.pity, ended: S.ended, playT: S.playT, nTypes: TYPES.length,
-    goal: S.goal, picks: S.picks, pickCd: S.pickCd, hunt: S.hunt,
+    goal: S.goal, picks: S.picks, pickCd: S.pickCd, hunt: S.hunt, fixedRange: true,
   };
 }
 // 모든 난이도가 함께 쓰는 것: 유물, 행운석, 궁극 무기
@@ -836,6 +838,10 @@ function loadRun(S, o) {
     const n = { id: S.nextId++, c: u.c, r: u.r, type: u.type | 0, tier: u.tier | 0, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 };
     if (n.tier === EXALT) n.star = int(u.star, STAR_MAX);
     S.units.push(n);
+  }
+  // 사거리가 자리마다 늘어나던 때의 저장: 이제 닿지 않는 포탑은 닿는 칸으로 한 번 옮겨 줘요
+  if (!o.fixedRange) for (const u of S.units) if (!reaches(u.type, u.tier, u.c, u.r)) {
+    const to = openCells(S, u.type, u.tier)[0]; if (to && reaches(u.type, u.tier, to[0], to[1])) { u.c = to[0]; u.r = to[1]; }
   }
   S.ups = TYPES.map((_, i) => ({ atk: num(o.ups[i] && o.ups[i].atk, 0) | 0, spd: Math.min(SPD_MAX, num(o.ups[i] && o.ups[i].spd, 0) | 0) }));
   const r = o.res || {};
@@ -894,7 +900,7 @@ const API = {
   ULTS, ULT_MAX, ultCost, buyUlt, ultStats, ultOwned, fireUlt, totalDps, HOLE_TIME, HOLE_RANGE,
   SKILLS, BOSSES, CAST_TIME, bossInfo, guarded, spawnEnemy,
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
-  unitStats, room, openCells, unitsAt, moveUnit, STACK, MAX_UNITS, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
+  unitStats, rangeOf, reaches, room, openCells, unitsAt, moveUnit, STACK, MAX_UNITS, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
   gemChance, oddsOf, MYTH, EXALT, DIFFS, switchDiff, RELICS, RELIC_MAX, openBoxes, relic,
   EXALTS, RECIPES, STAR_MAX, STAR_UP, exaltOf, setGoal, materials, canExalt, exalt, canStar, addStar,

@@ -428,7 +428,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
         <li><b>100웨이브 최종 보스</b>를 잡으면 그 난이도의 엔딩이에요. 그 뒤로도 계속 키울 수 있어요.</li>
         <li>뽑기 50번 안에 전설 이상이 <b>꼭 하나</b> 나와요.</li>
         <li><b>자리 옮기기</b>: 포탑을 끌어서 원하는 칸에 놓아요. 한 칸에 <b>2개까지</b> 겹칠 수 있고, 꽉 찬 칸에 놓으면 서로 자리를 바꿔요. 끄는 동안 점선으로 사거리가 보여요.</li>
-        <li>궤도에서 먼 가운데 칸 포탑은 사거리가 자동으로 늘어나 꼭 적에게 닿아요.</li>
+        <li><b>사거리</b>는 포탑 종류와 등급으로 정해지고, 어디로 옮겨도 그대로예요. 가운데처럼 궤도에서 먼 칸은 안 닿는 포탑이 있어요. 끌 때 빨간색이면 안 닿는 자리예요.</li>
         <li>보석은 웨이브를 깰 때 가끔 나와요.</li>
         <li>게임을 켜 둔 동안만 진행돼요. 화면을 끄거나 다른 앱으로 가면 멈춰요.</li>
       </ul>
@@ -1145,6 +1145,11 @@ function render() {
     g.drawImage(sp.base, x - CS / 2, y - CS / 2, CS, CS);
     blit(g, sp.shadow, hx + CS * 0.04, hy + CS * 0.06, 1.4, u.ang);
     blit(g, sp.head, hx, hy, 1.4, u.ang);
+    if (!lifted && !IDLE.reaches(u.type, u.tier, u.c, u.r)) {   // 사거리 밖: 빨간 금지 표시
+      const bx = x + CS * 0.3, by = y - CS * 0.3, br = CS * 0.15;
+      g.fillStyle = '#ff4d5e'; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = CS * 0.05;
+      g.beginPath(); g.moveTo(bx - br * 0.55, by); g.lineTo(bx + br * 0.55, by); g.stroke();
+    }
     if (u.stunT > 0) {
       g.fillStyle = 'rgba(12,8,24,.55)'; g.beginPath(); g.arc(x, y, CS * 0.42, 0, TAU); g.fill();
       g.strokeStyle = '#c9a6ff'; g.lineWidth = 1.5;
@@ -1276,11 +1281,11 @@ function drawDrag(g) {
   for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) g.strokeRect(c * CS + 2, r * CS + 2, CS - 4, CS - 4);
   if (at) {
     const [c, r] = at, same = c === u.c && r === u.r, n = same ? 0 : IDLE.unitsAt(S, c, r).length;
-    const hc = same ? '#cfd8e3' : n >= IDLE.STACK ? '#ffd36b' : '#59e38a';   // 초록: 놓기, 노랑: 자리 바꾸기
+    const far = !IDLE.reaches(u.type, u.tier, c, r), hc = far ? '#ff4d5e' : same ? '#cfd8e3' : n >= IDLE.STACK ? '#ffd36b' : '#59e38a';   // 초록: 놓기, 노랑: 자리 바꾸기, 빨강: 적에게 안 닿음
     g.globalAlpha = 0.28; g.fillStyle = hc; g.fillRect(c * CS + 1, r * CS + 1, CS - 2, CS - 2);
     g.globalAlpha = 1; g.strokeStyle = hc; g.lineWidth = 2.5; g.strokeRect(c * CS + 1, r * CS + 1, CS - 2, CS - 2);
     const R = IDLE.unitStats(S, { ...u, c, r }).range * CS, x = (c + 0.5) * CS, y = (r + 0.5) * CS;
-    g.fillStyle = 'rgba(255,255,255,.06)'; g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.strokeStyle = far ? hc : col; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]);
   }
   const sp = unitSprites(u.type, u.tier), x = drag.x * CS, y = (drag.y - (drag.touch ? 0.75 : 0)) * CS, s = CS * 1.25;   // 손가락에 가리지 않게 조금 위로
   g.drawImage(sp.base, x - s / 2, y - s / 2, s, s); blit(g, sp.head, x, y, 1.75, u.ang);
@@ -1904,11 +1909,15 @@ cv.addEventListener('pointerup', ev => {
   if (!drag || ev.pointerId !== drag.id) return;
   const d = drag, u = d.u; drag = null;
   if (!S.units.includes(u)) return;
-  if (!d.on) { if (d.tap) { const st = IDLE.unitStats(S, u); toast(`${TIERS[u.tier].name} ${unitName(u.type, u.tier)} · 초당 피해 ${fmt(st.dps)}`); } return; }
+  if (!d.on) { if (d.tap) { const st = IDLE.unitStats(S, u); toast(`${TIERS[u.tier].name} ${unitName(u.type, u.tier)} · 초당 피해 ${fmt(st.dps)} · 사거리 ${+st.range.toFixed(2)}칸${IDLE.reaches(u.type, u.tier, u.c, u.r) ? '' : ' · 여기서는 적에게 안 닿아요'}`); } return; }
   [d.x, d.y] = gridAt(ev);
   const at = inPads(d); if (!at) return;
   const o = nearUnit(d.x, d.y);
-  if (IDLE.moveUnit(S, u.id, at[0], at[1], o && o.id)) save();
+  if (IDLE.moveUnit(S, u.id, at[0], at[1], o && o.id)) {
+    save();
+    const far = [u, o].find(x => x && !IDLE.reaches(x.type, x.tier, x.c, x.r));
+    if (far) toast(`${unitName(far.type, far.tier)}: 여기서는 사거리가 적에게 안 닿아요`, 2600);
+  }
 });
 cv.addEventListener('pointercancel', ev => { if (drag && ev.pointerId === drag.id) drag = null; });
 function bind(id, fn) { $(id).addEventListener('click', () => { unlockAudio(); fn(); }); }
