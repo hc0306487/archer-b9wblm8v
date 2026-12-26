@@ -27,15 +27,15 @@ a.game span{color:#9aa7bb;font-size:14px}
 <a class="game" href="escape/"><img src="escape/icon-192.png" alt=""><div><b>잠긴 저택</b><span>방 탈출 퍼즐 · 큰 방 12개</span></div></a>
 <a class="game" href="janggi/"><img src="janggi/icon-192.png" alt=""><div><b>장기</b><span>컴퓨터와 한 판</span></div></a>
 <a class="game" href="defense/"><img src="defense/icon-192.png" alt=""><div><b>성운 방어선</b><span>방치형 키우기</span></div></a>
-<a class="game" href="rift/"><img src="rift/icon-192.png" alt=""><div><b>차원 균열 수비대</b><span>운빨 디펜스 · 뽑고 합치고 신화 만들기</span></div></a>
 <a class="game" href="tower/"><img src="tower/icon-192.png" alt=""><div><b>붓끝 요괴탑</b><span>카드 로그라이크 · 30층 오르기</span></div></a>
 <a class="game" href="saju/"><img src="saju/icon-192.png" alt=""><div><b>재미로 보는 사주</b><span>성격 · 오늘 운세 · 궁합</span></div></a>
 </main>
 <script>
-// 예전 '방랑 궁수'가 이 주소에 남긴 저장 파일과 서비스워커를 정리해요. 하위 폴더 게임은 건드리지 않아요.
-if ('caches' in window) caches.keys().then(ks => ks.filter(k => k.startsWith('archer-')).forEach(k => caches.delete(k)));
+// 지운 게임('방랑 궁수', '차원 균열 수비대')이 남긴 저장 파일과 서비스워커를 정리해요. 다른 게임은 건드리지 않아요.
+if ('caches' in window) caches.keys().then(ks => ks.filter(k => k.startsWith('archer-') || k.startsWith('rift-')).forEach(k => caches.delete(k)));
 if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => {
-  if (new URL(r.scope).pathname === location.pathname.replace(/[^/]*$/, '')) r.unregister();
+  const root = location.pathname.replace(/[^/]*$/, '');
+  if ([root, root + 'rift/'].includes(new URL(r.scope).pathname)) r.unregister();
 }));
 </script>
 </body>
