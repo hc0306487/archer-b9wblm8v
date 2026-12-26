@@ -72,7 +72,7 @@ function newState() {
     spawnLeft: 0, spawnT: 0, spawnKind: 'normal',
     gold: 0, gems: 20, units: [], enemies: [], shots: [],
     ups: TYPES.map(() => ({ atk: 0, spd: 0 })),
-    res: { gold: 0, gem: 0, speed: 0 },
+    res: { gold: 0, gem: 0 },
     bossFirst: {}, kills: 0, nextId: 1, events: [], pity: 0, ended: false, playT: 0,
   };
   S.ults = ULTS.map(() => ({ lv: 0, cd: 0 })); S.hole = null; S.chronoT = 0; S.goldT = 0; S.goldMul = 1;
@@ -264,7 +264,8 @@ function bossReward(S, w) {
 
 // ================= 강화와 연구 =================
 const SPD_MAX = 20;
-const RES_MAX = { gold: 50, gem: 10, speed: 1 };
+const RES_MAX = { gold: 50, gem: 10 };
+const MAX_SPEED = 3;   // 배속은 처음부터 1~3배 중 자유롭게 골라요
 let ATK_BASE = 20, ATK_GROW = 1.16;
 function upCost(kind, L) { return kind === 'atk' ? Math.ceil(ATK_BASE * Math.pow(ATK_GROW, L)) : Math.ceil(50 * Math.pow(1.3, L)); }
 function upgrade(S, type, kind) {
@@ -278,8 +279,7 @@ function upgrade(S, type, kind) {
 }
 function resCost(key, L) {
   if (key === 'gold') return Math.ceil(200 * Math.pow(1.5, L));
-  if (key === 'gem') return Math.ceil(500 * Math.pow(1.8, L));
-  return 5000;
+  return Math.ceil(500 * Math.pow(1.8, L));
 }
 function research(S, key) {
   if (!(key in RES_MAX) || S.res[key] >= RES_MAX[key]) return false;
@@ -289,7 +289,6 @@ function research(S, key) {
   ev(S, { t: 'research', key });
   return true;
 }
-function maxSpeed(S) { return S.res.speed >= 1 ? 2 : 1; }
 function inRange(S, u, st) {
   const ux = u.c + 0.5, uy = u.r + 0.5, out = [];
   for (const e of S.enemies) {
@@ -606,7 +605,7 @@ const API = {
   ULTS, ULT_MAX, ultCost, buyUlt, ultStats, ultOwned, fireUlt, totalDps, HOLE_TIME, HOLE_RANGE,
   SKILLS, BOSSES, CAST_TIME, bossInfo, guarded, spawnEnemy,
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
-  unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, maxSpeed, damageEnemy: damage,
+  unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
   gemChance,
   setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; },
