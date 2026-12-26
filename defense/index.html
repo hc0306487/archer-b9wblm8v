@@ -161,6 +161,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
 .big{min-height:54px;border-radius:12px;font-weight:700;font-size:16px;letter-spacing:.04em;color:#1d1006;
   background:linear-gradient(180deg,#ffc98c,#ff9a4a);border:1px solid rgba(255,220,180,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 24px rgba(255,140,60,.25)}
 .big.ghost{color:var(--ink);background:var(--glass);border-color:var(--line2);box-shadow:inset 0 1px 0 var(--hi);font-weight:600}
+.big.danger{color:#fff;background:linear-gradient(180deg,#ff6b78,#c92a3c);border-color:#ff9aa4}
 .big:active{transform:translateY(1px)}
 .help{text-align:left;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.7;color:#c3ccd9;box-shadow:inset 0 1px 0 var(--hi)}
 .help b{color:var(--ink)}
@@ -289,6 +290,16 @@ p{margin:0;line-height:1.6;color:var(--dim)}
     <button class="big" id="resumePlay">계속하기</button>
     <button class="big ghost" id="soundBtn">소리: 켜짐</button>
     <button class="big ghost" id="helpBtn">게임 방법</button>
+    <button class="big ghost" id="newBtn">처음부터 다시</button>
+  </div>
+</div>
+
+<div class="screen" id="newScr" hidden>
+  <div class="card">
+    <h2>처음부터 다시 할까요?</h2>
+    <p>지금까지 키운 성운 방어선 기록이 모두 지워지고, 되돌릴 수 없어요. 다른 게임 기록은 그대로예요.</p>
+    <button class="big" id="newNo">취소</button>
+    <button class="big danger" id="newYes">지우고 새로 시작</button>
   </div>
 </div>
 
@@ -1380,6 +1391,16 @@ function showEnding() {
   show('endScr');
 }
 let endNewArm = false;
+// 이 게임의 진행만 새로 만들어요. 같은 주소의 다른 게임 기록과 소리 설정은 건드리지 않아요
+function startOver() {
+  S = IDLE.newState(); save();
+  // 2배속은 연구로 다시 열어야 하니 1배속으로 되돌려요
+  speed = 1; lsSet('nebula-idle-speed', '1');
+  seen = []; lsSet('nebula-seen', '');
+  fx = []; picked = null; acc = 0; lastHud = ''; dirty = true;
+  closeSheet(); ['pauseScr', 'newScr', 'endScr'].forEach(hide); paused = false;
+  toast('처음부터 새로 시작해요');
+}
 
 // ================= 위쪽 표시 =================
 let lastHud = '';
@@ -1527,8 +1548,11 @@ $('revealScr').addEventListener('click', ev => { if (ev.target.id === 'revealScr
 bind('endGo', () => { hide('endScr'); paused = false; });
 bind('endNew', () => {
   if (!endNewArm) { endNewArm = true; $('endNew').textContent = '한 번 더 누르면 처음부터 시작해요'; return; }
-  S = IDLE.newState(); save(); fx = []; lastHud = ''; builtTab = ''; hide('endScr'); paused = false;
+  startOver();
 });
+bind('newBtn', () => show('newScr'));
+bind('newNo', () => hide('newScr'));
+bind('newYes', startOver);
 bind('helpClose', () => hide('helpScr'));
 
 // ================= 루프 =================
