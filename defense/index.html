@@ -414,7 +414,7 @@ p{margin:0;line-height:1.6;color:var(--dim)}
         <li><b>강화</b>: 골드로 포탑 종류별 공격력(단계마다 1.15배)과 공격 속도를 올려요.</li>
         <li><b>뽑기</b>: 보석으로 새 포탑을 뽑아요. 같은 종류·같은 등급 두 개는 <b>자동으로</b> 한 등급 위 포탑이 돼요.</li>
         <li><b>연구</b>: 골드 획득, 보석 획득, 높은 등급이 뽑힐 확률을 늘려요.</li>
-        <li><b>현상금</b>: 버튼을 누르면 현상금 보스가 나와요. 45초 안에 잡으면 행운석을 주고, 가끔 유물도 줘요. 놓쳐도 손해는 없어요.</li>
+        <li><b>현상금</b>: 보스와 보스 사이(1~9, 11~19, …)마다 현상금 몬스터가 한 마리씩 계속 돌아다녀요. 웨이브가 바뀌어도 깎인 체력은 그대로예요. 다음 보스가 나오기 전에 잡으면 행운석과 유물을 줘요.</li>
         <li><b>도박</b>: 행운석을 걸고 희귀·영웅·전설 포탑을 노려요. 꽝이면 다음 확률이 5%씩 올라요.</li>
         <li><b>초월</b>: 신화 둘과 전설 하나를 모으면 초월 포탑이 돼요. 목표로 정하면 그 재료는 자동으로 합쳐지지 않아요.</li>
         <li><b>보상 카드</b>: 보스를 처음 잡으면 카드 3장 중 하나를 골라요. 다시 잡을 때는 가끔 나와요.</li>
@@ -1031,7 +1031,7 @@ function shieldRing(g, x, y, r, part, t) {
   g.strokeStyle = 'rgba(140,220,255,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, t, t + TAU * part); g.stroke(); g.restore();
 }
 let picked = null;   // 눌러서 체력을 보고 있는 적
-const ENEMY_NAME = { normal: '일반 적', fast: '빠른 적', armor: '장갑 적', swarm: '떼 적', heal: '수리선', split: '분열선', bit: '분열 조각', shield: '보호막선', escort: '호위기', bounty: '현상금 보스', boss: '보스' };
+const ENEMY_NAME = { normal: '일반 적', fast: '빠른 적', armor: '장갑 적', swarm: '떼 적', heal: '수리선', split: '분열선', bit: '분열 조각', shield: '보호막선', escort: '호위기', bounty: '현상금 몬스터', boss: '보스' };
 const enemyName = e => e.name || ENEMY_NAME[e.kind] || '적';
 const ENGINE = { normal: ['#ff9a4a', 0.55, 0.5], fast: ['#ff9a4a', 0.4, 0.9], armor: ['#ff7a3a', 0.6, 0.45], swarm: ['#c06bff', 0.5, 0.35], heal: ['#5dffa8', 0.6, 0.35], split: ['#ffb43a', 0.6, 0.4], bit: ['#ffb43a', 0.5, 0.6], shield: ['#59c8ff', 0.6, 0.45], escort: ['#ff4a3a', 0.4, 0.6], bounty: ['#ffd24a', 0.75, 0.5], boss: ['#ff4a3a', 0, 0] };
 function drawEnemy(g, e, x, y, t) {
@@ -1071,8 +1071,8 @@ function drawEnemy(g, e, x, y, t) {
       g.beginPath(); g.arc(x, y, r * (1.25 + k * 1.3), 0, TAU); g.stroke();
     }
   }
-  if (e.kind === 'bounty') {   // 남은 시간만큼 줄어드는 황금 고리
-    g.strokeStyle = 'rgba(255,210,74,.9)'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, r * 1.5, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, e.left / IDLE.BOUNTY_TIME)); g.stroke();
+  if (e.kind === 'bounty') {   // 도는 황금 고리
+    g.strokeStyle = 'rgba(255,210,74,.9)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = t * 1.5 + k * TAU / 3; g.beginPath(); g.arc(x, y, r * 1.5, a, a + 1.3); g.stroke(); }
   }
   if (e.guard > 0) shieldRing(g, x, y, r * 1.45, e.guard / 4, t);
   if (e.slowT > 0) {
@@ -1080,11 +1080,11 @@ function drawEnemy(g, e, x, y, t) {
     g.beginPath(); g.arc(x, y, r * 1.25, 0, TAU); g.fill(); g.stroke();
   }
   const sel = e === picked;
-  if (e.hp < e.max || e.boss || sel) {
+  if (e.hp < e.max || e.boss || sel || e.kind === 'bounty') {
     const big = e.boss || sel;
     const bw = e.boss || e.kind === 'bounty' ? CS * 1.2 : sel ? CS * 0.8 : CS * 0.46, bh = big ? 4 : 2.5, by = y - r * (e.boss ? 1.2 : 1.5) - 6;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x - bw / 2 - 1, by - 1, bw + 2, bh + 2);
-    g.fillStyle = e.boss ? '#ff7a4a' : sel ? '#7dffa8' : '#e6edf6'; g.fillRect(x - bw / 2, by, bw * Math.max(0, e.hp / e.max), bh);
+    g.fillStyle = e.boss ? '#ff7a4a' : e.kind === 'bounty' ? '#ffd24a' : sel ? '#7dffa8' : '#e6edf6'; g.fillRect(x - bw / 2, by, bw * Math.max(0, e.hp / e.max), bh);
     if (sel) {
       // 누른 적: 노란 고리 + 체력 숫자
       g.strokeStyle = 'rgba(255,214,74,.95)'; g.lineWidth = 2;
@@ -1350,9 +1350,9 @@ function handleEvents() {
       case 'gem': fx.push({ kind: 'txt', x: N / 2, y: N / 2 + 0.4, text: `보석 +${e.n}`, col: '#c7a9ff', life: 1.2, max: 1.2 }); dirty = true; break;
       case 'bossFirst': toast(`보스 첫 처치! 보석 +${e.gems}, 행운석 +${e.stones}${withBox}`, 3200); dirty = true; break;
       case 'relic': if (!main) toast(`유물 획득! ${relicTxt(e.got)}`, 2600); dirty = true; break;
-      case 'bounty': toast(`현상금 보스 등장! ${IDLE.BOUNTY_TIME}초 안에 잡으면 행운석을 줘요`); sfx('boss'); dirty = true; break;
+      case 'bounty': toast(`현상금 몬스터 등장! ${e.sec * 10 + 9}웨이브까지 잡으면 행운석과 유물을 줘요`, 3000); sfx('cast'); dirty = true; break;
       case 'bountyWin': toast(`현상금 획득! 행운석 +${e.stones}${withBox}`, 2600); sfx('win'); dirty = true; break;
-      case 'bountyLost': toast('현상금 보스가 달아났어요. 다음에 또 불러요'); dirty = true; break;
+      case 'bountyLost': toast('현상금 몬스터를 놓쳤어요. 이제 보스전이에요', 2600); dirty = true; break;
       case 'pick': dirty = true; break;
       case 'move': fx.push({ kind: 'ring', x: e.x, y: e.y, col: e.how === 'swap' ? '#ffd36b' : '#59e38a', life: 0.35, max: 0.35, rad: 0.8 }); sfx('draw'); break;
       case 'exalt': {
@@ -1532,7 +1532,7 @@ function buildPanel() {
     box.appendChild(el('div', 'note', '<b>초월 포탑</b>'));
     IDLE.EXALTS.forEach((X, i) => { const row = el('div', 'up'); row.style.gridTemplateColumns = '40px 1fr'; row.appendChild(iconCanvas(i, 6)); row.appendChild(el('div', '', `<b>${X.name}</b><small>${X.desc}</small>`)); box.appendChild(row); });
     box.appendChild(el('div', 'note', '<b>특별한 적</b>'));
-    foe('bounty', '현상금 보스', 1, '현상금 버튼으로 불러요. 45초 안에 잡으면 행운석을 줘요');
+    foe('bounty', '현상금 몬스터', 1, '보스와 보스 사이마다 한 마리씩 돌아다녀요. 다음 보스가 나오기 전에 잡으면 행운석과 유물을 줘요');
     foe('armor', '장갑 적', firstWave('armor'), '피해를 40% 줄여요. 레일건은 장갑을 무시해요');
     for (const k of ['heal', 'split', 'shield']) foe(k, ENEMY_NAME[k], firstWave(k), NEW_TIP[k]);
     box.appendChild(el('div', 'note', '<b>보스 10종</b>'));
@@ -1593,7 +1593,7 @@ const PANELS = {
       g.appendChild(c);
     });
     box.appendChild(g);
-    box.appendChild(el('div', 'note', '행운석은 보스와 현상금 보스를 잡으면 나와요.<br>포탑 종류는 무작위예요.'));
+    box.appendChild(el('div', 'note', '행운석은 보스와 현상금 몬스터를 잡으면 나와요.<br>포탑 종류는 무작위예요.'));
   },
   exalt(box, H) {
     H('초월 포탑', '정해진 포탑 셋을 모으면 신화보다 센 포탑이 돼요. 종류마다 하나씩');
@@ -1626,7 +1626,7 @@ const PANELS = {
       const u = () => c.classList.toggle('no', !S.relics[i]); panelUpd.push(u); u(); g.appendChild(c);
     });
     box.appendChild(g);
-    box.appendChild(el('div', 'note', `보스를 처음 잡으면 꼭, 현상금 보스를 잡으면 가끔 나와요. 높은 난이도일수록 한 번에 더 많이 나와요.<br>같은 유물이 또 나오면 레벨이 올라요. 최대 Lv.${IDLE.RELIC_MAX}`));
+    box.appendChild(el('div', 'note', `보스를 처음 잡거나 현상금 몬스터를 잡으면 나와요. 높은 난이도일수록 한 번에 더 많이 나와요.<br>같은 유물이 또 나오면 레벨이 올라요. 최대 Lv.${IDLE.RELIC_MAX}`));
   },
   diff(box, H) {
     H('난이도', '100웨이브를 깨면 다음 난이도가 열려요');
@@ -1688,8 +1688,8 @@ function updateSide() {
     b.querySelector('span').textContent = txt; b.className = 'sb ' + cls;
     const d = b.querySelector('.dot'); if (dot && !d) b.appendChild(el('i', 'dot')); else if (!dot && d) d.remove();
   };
-  const bt = IDLE.bountyOf(S), wait = S.bountyCd > 0;
-  set('bBounty', '#ffc23a', ICON.bounty, bt ? `${Math.ceil(bt.left / speed)}초` : wait ? mmss(S.bountyCd / speed) : '현상금', bt ? 'live' : wait ? 'wait' : '', !bt && !wait);
+  const bt = IDLE.bountyState(S);
+  set('bBounty', '#ffc23a', ICON.bounty, bt.on ? `체력 ${Math.ceil(bt.hp * 100)}%` : bt.done ? '잡음' : bt.lost ? '놓침' : '현상금', bt.on ? '' : 'wait', false);
   set('bGamble', '#38d99a', ICON.dice, `도박 ${S.stones}`, '', S.stones >= 3 && IDLE.room(S) > 0);
   set('bExalt', '#6ff5e6', ICON.exalt, '초월', '', [0, 1, 2, 3].some(i => IDLE.canExalt(S, i) || IDLE.canStar(S, i)));
   set('bRelic', '#a98bff', ICON.relic, `유물 ${S.relics.reduce((a, b) => a + b, 0)}`, '', false);
@@ -1917,10 +1917,13 @@ bind('nRes', () => openSheet('res'));
 bind('nCodex', () => openSheet('codex'));
 bind('waveBox', () => openSheet('diff'));
 bind('diffBtn', () => { pauseOff(); openSheet('diff'); });
+// 현상금 버튼: 지금 상태를 알려 주고, 돌아다니는 중이면 전장에서 표시해 줘요
 bind('bBounty', () => {
-  if (IDLE.bountyOf(S)) toast('현상금 보스가 궤도를 돌고 있어요');
-  else if (!IDLE.callBounty(S)) toast(`${mmss(S.bountyCd / speed)} 뒤에 다시 부를 수 있어요`);
-  dirty = true;
+  const b = IDLE.bountyState(S), sec = Math.floor(S.wave / 10);
+  if (b.on) { picked = b.e; toast(`${b.e.sec * 10 + 9}웨이브까지 잡으면 행운석 ${IDLE.BOUNTY_STONES}개와 유물을 줘요`, 2600); }
+  else if (b.done) toast(`이 구간의 현상금 몬스터는 잡았어요. ${sec * 10 + 11}웨이브부터 새로 나와요`);
+  else if (b.lost) toast(`이번에는 놓쳤어요. ${sec * 10 + 11}웨이브부터 새로 나와요`);
+  else toast('현상금 몬스터는 보스를 깬 뒤 다음 웨이브부터 나와요');
 });
 bind('bGamble', () => openSheet('gamble'));
 bind('bExalt', () => openSheet('exalt'));

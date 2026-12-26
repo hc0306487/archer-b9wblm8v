@@ -37,7 +37,7 @@ const KIND = {
   bit: { count: 0, hp: 0.3, spd: 1.6, r: 0.13, armor: 0, gold: 0.3 },
   shield: { count: 16, hp: 0.95, spd: 1.05, r: 0.22, armor: 0, guard: 4, gold: 1.2 },   // 보호막이 공격 4번을 막음
   escort: { count: 0, hp: 0.35, spd: 0.55, r: 0.15, armor: 0, gold: 0.3 },    // 보스 호위기
-  bounty: { count: 0, hp: 2.5, spd: 0.8, r: 0.34, armor: 0, gold: 40 },         // 불러낸 현상금 보스
+  bounty: { count: 0, hp: 1, spd: 0.8, r: 0.34, armor: 0, gold: 150 },          // 구간마다 한 마리씩 돌아다니는 현상금 몬스터
   boss: { count: 1, hp: 4.5, spd: 0.55, r: 0.42, armor: 0.3 },
 };
 const HEAL_EVERY = 2, HEAL_RANGE = 1.3, HEAL_AMT = 0.08;
@@ -71,7 +71,7 @@ const DIFFS = [
   { name: '보통', col: '#7fd4ff', hp: 1, gap: 1, box: 1 },
   { name: '어려움', col: '#ffd36b', hp: 4, gap: 1, box: 2 },
   { name: '악몽', col: '#ff8a5c', hp: 18, gap: 0.85, box: 3 },
-  { name: '심연', col: '#c78bff', hp: 80, gap: 0.7, box: 4 },
+  { name: '심연', col: '#c78bff', hp: 60, gap: 0.7, box: 4 },
 ];
 
 // 유물: 난이도를 바꿔도 남아요. 같은 유물이 또 나오면 레벨이 올라가요
@@ -79,7 +79,7 @@ const RELICS = [
   { id: 'atk', name: '별의 심장', per: 5, desc: '모든 포탑 공격력' },
   { id: 'gold', name: '황금 나침반', per: 5, desc: '골드 획득' },
   { id: 'spd', name: '시간의 모래', per: 1, desc: '모든 포탑 공격 속도' },
-  { id: 'boss', name: '사냥꾼의 휘장', per: 6, desc: '보스와 현상금 보스에게 주는 피해' },
+  { id: 'boss', name: '사냥꾼의 휘장', per: 6, desc: '보스와 현상금 몬스터에게 주는 피해' },
   { id: 'ult', name: '검은 상자', per: 6, desc: '궁극 무기 피해' },
   { id: 'gem', name: '보석 씨앗', per: 1, desc: '웨이브 보석 확률' },
   { id: 'dice', name: '행운의 주사위', per: 0.5, desc: '도박 성공 확률' },
@@ -100,7 +100,7 @@ function newState() {
     ups: TYPES.map(() => ({ atk: 0, spd: 0 })),
     res: { gold: 0, gem: 0, luck: 0 },
     bossFirst: {}, kills: 0, nextId: 1, events: [], pity: 0, ended: false, playT: 0,
-    goal: -1, picks: [], pickCd: 0, bountyCd: 0,          // 초월 목표, 고르지 않은 보상 카드
+    goal: -1, picks: [], pickCd: 0, hunt: {},             // 초월 목표, 고르지 않은 보상 카드
     diff: 0, open: 0, runs: {},                           // 지금 난이도, 열린 난이도, 멈춰 둔 다른 난이도의 진행
     relics: RELICS.map(() => 0), stones: 0, luckFail: GAMBLES.map(() => 0),   // 난이도와 상관없이 함께 쓰는 것
   };
@@ -157,6 +157,7 @@ function startWave(S) {
     S.phase = 'wave'; S.t = WAVE_TIME; S.spawnLeft = KIND[kind].count; S.spawnT = 0;
   }
   ev(S, { t: 'wave', wave: S.wave, kind, final: S.wave === FINAL_WAVE });
+  syncBounty(S);
 }
 function clearWave(S) {
   const w = S.wave;
@@ -165,6 +166,7 @@ function clearWave(S) {
   ev(S, { t: 'clear', wave: w, gold: bonus });
   const gc = GEM_BASE + 0.05 * S.res.gem + relic(S, 'gem'), gn = Math.floor(gc) + (rng() < gc % 1 ? 1 : 0);   // 100%를 넘으면 넘은 만큼 하나 더
   if (gn) { S.gems += gn; ev(S, { t: 'gem', n: gn }); }
+  if (isBoss(w) && S.hunt[w / 10] === LOST) delete S.hunt[w / 10];   // 보스를 다시 깨고 올라가면 놓친 현상금 몬스터가 다시 나와요
   if (w === FINAL_WAVE && !S.ended) {
     S.ended = true;
     const opened = S.diff + 1 < DIFFS.length && S.open <= S.diff;
@@ -284,7 +286,7 @@ function stepHealer(S, e, dt) {
   e.healT = HEAL_EVERY;
   const [x, y] = pathPos(e.s); let any = false;
   for (const o of S.enemies) {
-    if (o === e || o.hp <= 0 || o.hp >= o.max || o.kind === 'heal') continue;
+    if (o === e || o.hp <= 0 || o.hp >= o.max || o.kind === 'heal' || o.kind === 'bounty') continue;   // 현상금 몬스터의 깎인 체력은 되돌리지 않아요
     const [ox, oy] = pathPos(o.s);
     if (Math.hypot(ox - x, oy - y) <= HEAL_RANGE) { o.hp = Math.min(o.max, o.hp + o.max * HEAL_AMT); any = true; }
   }
@@ -296,7 +298,7 @@ function kill(S, e) {
   S.gold += g;
   const [x, y] = pathPos(e.s);
   ev(S, { t: 'kill', x, y, boss: e.boss, gold: g });
-  if (e.kind === 'bounty') bountyWon(S);
+  if (e.kind === 'bounty') bountyWon(S, e);
   if (e.kind === 'split') for (const d of [-0.18, 0.18]) spawnEnemy(S, 'bit', Math.max(0, e.s + d));
   if (e.boss) {
     // 보스가 터지면 호위기도 함께 터져요
@@ -566,19 +568,38 @@ function gamble(S, i) {
   return { win: true, tier: u.tier, type: u.type };
 }
 
-// ================= 현상금 보스 =================
-const BOUNTY_TIME = 45, BOUNTY_CD = 300;   // 게임 시간(초). 배속을 올리면 그만큼 빨리 돌아와요
+// ================= 현상금 몬스터 =================
+// 보스와 보스 사이 구간(1~9, 11~19, …)마다 한 마리. 웨이브가 바뀌어도 깎인 체력 그대로 돌아다니고, 다음 보스가 나오면 보상 없이 사라져요
+const DONE = 0, LOST = -1, BOUNTY_STONES = 5;
+let BOUNTY_HP = 9;
+const section = w => Math.floor(w / 10);
 function bountyOf(S) { return S.enemies.find(e => e.kind === 'bounty' && e.hp > 0); }
-function callBounty(S) {
-  if (S.bountyCd > 0 || bountyOf(S)) return false;
-  const e = spawnEnemy(S, 'bounty'); e.name = '현상금 보스'; e.left = BOUNTY_TIME;
-  S.bountyCd = BOUNTY_CD;
-  ev(S, { t: 'bounty' });
-  return true;
+// S.hunt[구간]: 남은 체력 비율(0~1). 없으면 아직 안 나옴, DONE = 잡음, LOST = 놓침
+function noteBounty(S) { const b = bountyOf(S); if (b) S.hunt[b.sec] = b.hp / b.max; }
+function bountyState(S) {
+  const b = bountyOf(S); if (b) return { on: true, hp: b.hp / b.max, e: b };
+  const h = S.hunt[section(S.wave)]; return { on: false, done: h === DONE, lost: h === LOST };
 }
-function bountyWon(S) {
-  S.stones += 1; ev(S, { t: 'bountyWin', stones: 1 });
-  if (rng() < 0.25) openBoxes(S, DIFFS[S.diff].box);
+function syncBounty(S) {
+  noteBounty(S);
+  const sec = section(S.wave), b = bountyOf(S), boss = isBoss(S.wave);
+  if (b && !boss && b.sec === sec) return;
+  if (b) S.enemies = S.enemies.filter(e => e !== b);
+  if (boss) {
+    if (S.hunt[sec - 1] > 0) { S.hunt[sec - 1] = LOST; ev(S, { t: 'bountyLost' }); }
+    return;
+  }
+  const h = S.hunt[sec];
+  if (h === DONE || h === LOST) return;
+  const e = spawnEnemy(S, 'bounty', 0);
+  e.name = '현상금 몬스터'; e.sec = sec;
+  e.max = baseHp(sec * 10 + 5) * DIFFS[S.diff].hp * BOUNTY_HP; e.hp = e.max * (h || 1);
+  if (h == null) { S.hunt[sec] = 1; ev(S, { t: 'bounty', sec }); }
+}
+function bountyWon(S, e) {
+  S.hunt[e.sec] = DONE;
+  S.stones += BOUNTY_STONES; ev(S, { t: 'bountyWin', stones: BOUNTY_STONES });
+  openBoxes(S, DIFFS[S.diff].box);
 }
 
 // ================= 보스 보상 카드 =================
@@ -612,13 +633,11 @@ function step(S, dt) {
   S.playT += dt;
   autoMerge(S);
   if (S.pickCd > 0) S.pickCd -= dt;
-  if (S.bountyCd > 0) S.bountyCd -= dt;
   const bounty = bountyOf(S);
-  if (bounty && (bounty.left -= dt) <= 0) { S.enemies = S.enemies.filter(e => e !== bounty); ev(S, { t: 'bountyLost' }); }
   S.t -= dt;
   if (S.phase === 'prep') {
     if (S.t <= 0) { startWave(S); return; }
-    if (!bountyOf(S)) return;   // 현상금 보스가 있으면 쉬는 동안에도 계속 쏴요
+    if (!bountyOf(S)) return;   // 현상금 몬스터가 있으면 쉬는 동안에도 계속 쏴요
   }
   if (S.phase === 'wave' && S.spawnLeft > 0) {
     S.spawnT -= dt;
@@ -648,7 +667,7 @@ function step(S, dt) {
     if (u.cdT <= 0) {
       const st = unitStats(S, u);
       if (unitFire(S, u, st)) u.cdT = st.cd; else u.cdT = 0.05;
-      // 현상금 보스는 쉬는 포탑만, 따로 재는 시간으로 쏴요. 그래서 웨이브를 막는 힘은 조금도 줄지 않아요
+      // 현상금 몬스터는 쉬는 포탑만, 따로 재는 시간으로 쏴요. 그래서 웨이브를 막는 힘은 조금도 줄지 않아요
       if (u.cdT === 0.05 && bounty && !(S.playT < u.bT) && unitFire(S, u, st, true)) u.bT = S.playT + st.cd;
     }
   }
@@ -722,7 +741,7 @@ function ultStats(i, lv) {
 function totalDps(S) { let p = 0; for (const u of S.units) p += unitStats(S, u).dps; return p; }
 function loopDiff(a, b) { return ((a - b) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2; }   // 궤도에서 b→a 가까운 쪽 거리
 function fireUlt(S, i) {
-  // 현상금 보스는 다른 적이 없을 때만 겨눠요
+  // 현상금 몬스터는 다른 적이 없을 때만 겨눠요
   const all = S.enemies.filter(e => e.hp > 0), foes = all.filter(e => e.kind !== 'bounty'), live = foes.length ? foes : all;
   const boost = 1 + relic(S, 'ult'), st = ultStats(i, S.ults[i].lv), id = ULTS[i].id;
   if (!live.length) return false;
@@ -783,11 +802,12 @@ function stepUlts(S, dt) {
 // ================= 저장 =================
 // 한 난이도 안에서만 쓰는 진행
 function runData(S) {
+  noteBounty(S);
   return {
     wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
     units: S.units.map(u => u.star ? { type: u.type, tier: u.tier, c: u.c, r: u.r, star: u.star } : { type: u.type, tier: u.tier, c: u.c, r: u.r }),
     ups: S.ups, res: S.res, bossFirst: S.bossFirst, pity: S.pity, ended: S.ended, playT: S.playT, nTypes: TYPES.length,
-    goal: S.goal, picks: S.picks, pickCd: S.pickCd, bountyCd: S.bountyCd,
+    goal: S.goal, picks: S.picks, pickCd: S.pickCd, hunt: S.hunt,
   };
 }
 // 모든 난이도가 함께 쓰는 것: 유물, 행운석, 궁극 무기
@@ -824,7 +844,9 @@ function loadRun(S, o) {
   if (isObj(o.bossFirst)) for (const k in o.bossFirst) if (o.bossFirst[k] === true) S.bossFirst[k] = true;
   S.goal = RECIPES[o.goal] && !exaltOf(S, o.goal) ? o.goal : -1;
   S.picks = Array.isArray(o.picks) ? o.picks.filter(p => Array.isArray(p) && p.length === 3 && p.every(goodCard)) : [];
-  S.pickCd = Math.min(PICK_GAP, num(o.pickCd, 0)); S.bountyCd = Math.min(BOUNTY_CD, num(o.bountyCd, 0));
+  S.pickCd = Math.min(PICK_GAP, num(o.pickCd, 0));
+  S.hunt = {};
+  if (isObj(o.hunt)) for (const k in o.hunt) { const h = o.hunt[k]; if (/^\d+$/.test(k) && (h === LOST || (typeof h === 'number' && h >= 0 && h <= 1))) S.hunt[k] = h; }
 }
 function goodRun(o) { return isObj(o) && Array.isArray(o.units) && Array.isArray(o.ups); }
 function loadShared(S, o) {
@@ -876,8 +898,8 @@ const API = {
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
   gemChance, oddsOf, MYTH, EXALT, DIFFS, switchDiff, RELICS, RELIC_MAX, openBoxes, relic,
   EXALTS, RECIPES, STAR_MAX, STAR_UP, exaltOf, setGoal, materials, canExalt, exalt, canStar, addStar,
-  GAMBLES, FAIL_UP, gambleOdds, gamble, BOUNTY_TIME, BOUNTY_CD, bountyOf, callBounty, rollCards, pickCard,
-  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; if (o.diff) o.diff.forEach((h, i) => { DIFFS[i].hp = h; }); },
+  GAMBLES, FAIL_UP, gambleOdds, gamble, BOUNTY_STONES, bountyOf, bountyState, rollCards, pickCard,
+  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; if (o.bhp) BOUNTY_HP = o.bhp; if (o.diff) o.diff.forEach((h, i) => { DIFFS[i].hp = h; }); },
 };
 root.IDLE = API;
 if (typeof module !== 'undefined') module.exports = API;
