@@ -8,7 +8,7 @@ const LOOP = 28;             // 궤도 한 바퀴 길이(칸)
 const WAVE_TIME = 30, BOSS_TIME = 45, PREP_TIME = 1.5;
 const MAX_DT = 0.25;
 const FINAL_WAVE = 100;      // 100웨이브 최종 보스를 잡으면 엔딩         // 한 번에 진행하는 최대 시간. 오래 멈췄다 돌아와도 밀린 시간을 몰아서 계산하지 않음
-let HP_GROWTH = 1.227, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
+let HP_GROWTH = 1.247, GOLD_GROWTH = 1.11, ATK_MUL = 1.15, GEM_BASE = 0.3;   // 밸런스 봇으로 맞춘 값
 
 const TIERS = [
   { name: '일반', col: '#cfd8e3' },
@@ -17,8 +17,10 @@ const TIERS = [
   { name: '영웅', col: '#b46bff' },
   { name: '전설', col: '#ffb43a' },
   { name: '신화', col: '#ff4f6a' },
+  { name: '초월', col: '#6ff5e6' },   // 뽑기로는 안 나오고 조합으로만 만들어요
 ];
-const DMG_MUL = [1, 2.5, 6.5, 17, 45, 120];
+const MYTH = 5, EXALT = 6;
+const DMG_MUL = [1, 2.5, 6.5, 17, 45, 120, 420];
 const TYPES = [
   { id: 'pulse', name: '펄스 소총', desc: '빠르게 연사하는 기본 포탑', dmg: 5, cd: 0.5, range: 2.5 },
   { id: 'mortar', name: '플라즈마 박격포', desc: '떨어진 자리 주변 적 모두에게 피해', dmg: 10, cd: 1.4, range: 3.0, splash: 0.85 },
@@ -35,6 +37,7 @@ const KIND = {
   bit: { count: 0, hp: 0.3, spd: 1.6, r: 0.13, armor: 0, gold: 0.3 },
   shield: { count: 16, hp: 0.95, spd: 1.05, r: 0.22, armor: 0, guard: 4, gold: 1.2 },   // 보호막이 공격 4번을 막음
   escort: { count: 0, hp: 0.35, spd: 0.55, r: 0.15, armor: 0, gold: 0.3 },    // 보스 호위기
+  bounty: { count: 0, hp: 2.5, spd: 0.8, r: 0.34, armor: 0, gold: 40 },         // 불러낸 현상금 보스
   boss: { count: 1, hp: 4.5, spd: 0.55, r: 0.42, armor: 0.3 },
 };
 const HEAL_EVERY = 2, HEAL_RANGE = 1.3, HEAL_AMT = 0.08;
@@ -59,9 +62,32 @@ const BOSSES = [
   { name: '침묵의 전함', look: 'wall', elite: true, skills: ['emp', 'wall'], gap: 4.5, hp: 0.8 },
   { name: '불멸 모함', look: 'call', elite: true, skills: ['call', 'fix'], gap: 5, hp: 0.8 },
   { name: '폭풍 교란함', look: 'emp', elite: true, skills: ['emp', 'dash'], gap: 4.5, hp: 0.85 },
-  { name: '성운 포식자', look: 'final', skills: ['call', 'emp', 'wall', 'dash'], gap: 4, hp: 0.48 },
+  { name: '성운 포식자', look: 'final', skills: ['call', 'emp', 'wall', 'dash'], gap: 4, hp: 0.42 },
 ];
 function bossInfo(w) { return BOSSES[(Math.floor(w / 10) - 1 + BOSSES.length) % BOSSES.length]; }
+
+// 난이도: 앞 난이도의 100웨이브를 깨면 다음이 열려요. hp = 적 체력, gap = 보스 기술 사이 쉬는 시간, box = 유물 상자 배수
+const DIFFS = [
+  { name: '보통', col: '#7fd4ff', hp: 1, gap: 1, box: 1 },
+  { name: '어려움', col: '#ffd36b', hp: 4, gap: 1, box: 2 },
+  { name: '악몽', col: '#ff8a5c', hp: 18, gap: 0.85, box: 3 },
+  { name: '심연', col: '#c78bff', hp: 80, gap: 0.7, box: 4 },
+];
+
+// 유물: 난이도를 바꿔도 남아요. 같은 유물이 또 나오면 레벨이 올라가요
+const RELICS = [
+  { id: 'atk', name: '별의 심장', per: 5, desc: '모든 포탑 공격력' },
+  { id: 'gold', name: '황금 나침반', per: 5, desc: '골드 획득' },
+  { id: 'spd', name: '시간의 모래', per: 1, desc: '모든 포탑 공격 속도' },
+  { id: 'boss', name: '사냥꾼의 휘장', per: 6, desc: '보스와 현상금 보스에게 주는 피해' },
+  { id: 'ult', name: '검은 상자', per: 6, desc: '궁극 무기 피해' },
+  { id: 'gem', name: '보석 씨앗', per: 1, desc: '웨이브 보석 확률' },
+  { id: 'dice', name: '행운의 주사위', per: 0.5, desc: '도박 성공 확률' },
+  { id: 'exalt', name: '초월의 파편', per: 8, desc: '초월 포탑 공격력' },
+];
+const RELIC_MAX = 50;
+const RI = {}; RELICS.forEach((r, i) => { RI[r.id] = i; });
+function relic(S, id) { const i = RI[id]; return S.relics[i] * RELICS[i].per / 100; }   // 0.05 = 5%
 
 let rng = Math.random;
 
@@ -72,8 +98,11 @@ function newState() {
     spawnLeft: 0, spawnT: 0, spawnKind: 'normal',
     gold: 0, gems: 20, units: [], enemies: [], shots: [],
     ups: TYPES.map(() => ({ atk: 0, spd: 0 })),
-    res: { gold: 0, gem: 0 },
+    res: { gold: 0, gem: 0, luck: 0 },
     bossFirst: {}, kills: 0, nextId: 1, events: [], pity: 0, ended: false, playT: 0,
+    goal: -1, picks: [], pickCd: 0, bountyCd: 0,          // 초월 목표, 고르지 않은 보상 카드
+    diff: 0, open: 0, runs: {},                           // 지금 난이도, 열린 난이도, 멈춰 둔 다른 난이도의 진행
+    relics: RELICS.map(() => 0), stones: 0, luckFail: GAMBLES.map(() => 0),   // 난이도와 상관없이 함께 쓰는 것
   };
   S.ults = ULTS.map(() => ({ lv: 0, cd: 0 })); S.hole = null; S.chronoT = 0; S.goldT = 0; S.goldMul = 1;
   for (let i = 0; i < 3; i++) addUnit(S, (rng() * TYPES.length) | 0, 0);
@@ -102,16 +131,16 @@ function waveKind(w) {
   if (w < 30) return ['normal', 'fast', 'split', 'heal', 'swarm', 'armor', 'split', 'heal', 'swarm'][i];
   return ['normal', 'shield', 'fast', 'split', 'heal', 'armor', 'shield', 'swarm', 'split'][i];
 }
-function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold) * (S.goldT > 0 ? S.goldMul : 1); }
+function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (1 + 0.1 * S.res.gold) * (1 + relic(S, 'gold')) * (S.goldT > 0 ? S.goldMul : 1); }
 function spawnEnemy(S, kind, at) {
   const k = KIND[kind], w = S.wave, boss = kind === 'boss';
   const fin = boss && w === FINAL_WAVE, info = boss ? bossInfo(w) : null;
-  const hp = baseHp(w) * k.hp * (boss ? (1 + w / 90) * info.hp : 1) * (fin ? 1.6 : 1);
+  const hp = baseHp(w) * DIFFS[S.diff].hp * k.hp * (boss ? (1 + w / 90) * info.hp : 1) * (fin ? 1.6 : 1);
   const e = { id: S.nextId++, kind, s: at || 0, hp, max: hp, spd: fin ? k.spd * 0.8 : k.spd, r: fin ? k.r * 1.25 : k.r,
     armor: k.armor, slowT: 0, slowF: 0, boss, final: fin, hit: 0 };
   if (k.guard) e.guard = k.guard;
   if (kind === 'heal') e.healT = HEAL_EVERY;
-  if (boss) Object.assign(e, { name: info.name, look: info.look, elite: !!info.elite, skills: info.skills, gap: info.gap,
+  if (boss) Object.assign(e, { name: info.name, look: info.look, elite: !!info.elite, skills: info.skills, gap: info.gap * DIFFS[S.diff].gap,
     skillI: 0, nextT: 3, cast: null, castT: 0, dashT: 0, wallT: 0 });
   S.enemies.push(e);
   return e;
@@ -120,7 +149,7 @@ function startWave(S) {
   const kind = waveKind(S.wave);
   for (const u of S.units) u.stunT = 0;
   S.hole = null; S.chronoT = 0;
-  S.spawnKind = kind; S.enemies = []; S.shots = [];
+  S.spawnKind = kind; S.enemies = S.enemies.filter(e => e.kind === 'bounty'); S.shots = [];
   if (kind === 'boss') {
     S.phase = 'boss'; S.t = BOSS_TIME; S.spawnLeft = 0;
     spawnEnemy(S, 'boss');
@@ -134,24 +163,32 @@ function clearWave(S) {
   const bonus = killGold(S, w) * 5;
   S.gold += bonus;
   ev(S, { t: 'clear', wave: w, gold: bonus });
-  if (rng() < gemChance(S)) { S.gems += 1; ev(S, { t: 'gem', n: 1 }); }
-  if (w === FINAL_WAVE && !S.ended) { S.ended = true; ev(S, { t: 'ending' }); }
+  const gc = GEM_BASE + 0.05 * S.res.gem + relic(S, 'gem'), gn = Math.floor(gc) + (rng() < gc % 1 ? 1 : 0);   // 100%를 넘으면 넘은 만큼 하나 더
+  if (gn) { S.gems += gn; ev(S, { t: 'gem', n: gn }); }
+  if (w === FINAL_WAVE && !S.ended) {
+    S.ended = true;
+    const opened = S.diff + 1 < DIFFS.length && S.open <= S.diff;
+    if (opened) S.open = S.diff + 1;
+    openBoxes(S, FINAL_BOX * DIFFS[S.diff].box);
+    ev(S, { t: 'ending', opened });
+  }
   S.wave = w + 1;
   if (S.wave > S.best) S.best = S.wave;
-  S.phase = 'prep'; S.t = PREP_TIME; S.enemies = []; S.shots = [];
+  S.phase = 'prep'; S.t = PREP_TIME; S.enemies = S.enemies.filter(e => e.kind === 'bounty'); S.shots = [];
 }
-function gemChance(S) { return Math.min(1, GEM_BASE + 0.05 * S.res.gem); }
+function gemChance(S) { return GEM_BASE + 0.05 * S.res.gem + relic(S, 'gem'); }
 function failWave(S) {
   ev(S, { t: 'fail', wave: S.wave });
   S.wave = Math.max(1, S.wave - 1);
-  S.phase = 'prep'; S.t = PREP_TIME; S.enemies = []; S.shots = []; S.spawnLeft = 0;
+  S.phase = 'prep'; S.t = PREP_TIME; S.enemies = S.enemies.filter(e => e.kind === 'bounty'); S.shots = []; S.spawnLeft = 0;
 }
 
 // ================= 포탑 =================
 function unitStats(S, u) {
   const T = TYPES[u.type], up = S.ups[u.type];
-  const dmg = T.dmg * DMG_MUL[u.tier] * Math.pow(ATK_MUL, up.atk);
-  const cd = T.cd * Math.pow(0.95, u.tier) * Math.pow(0.97, up.spd);
+  let dmg = T.dmg * DMG_MUL[u.tier] * Math.pow(ATK_MUL, up.atk) * (1 + relic(S, 'atk'));
+  if (u.tier === EXALT) dmg *= (1 + STAR_UP * (u.star || 0)) * (1 + relic(S, 'exalt'));
+  const cd = T.cd * Math.pow(0.95, u.tier) * Math.pow(0.97, up.spd) / (1 + relic(S, 'spd'));
   // 어느 칸에 놓여도 궤도의 한 구간(약 4~5칸)은 닿게: 궤도까지 거리 + 0.8 이상은 보장
   const range = Math.max(T.range + 0.15 * u.tier, pathDist(u.c, u.r) + 0.8);
   return { dmg, cd, range, dps: dmg / cd };
@@ -186,6 +223,7 @@ function damage(S, e, amt, ignoreArmor) {
     if (e.wallT > 0) amt *= 0.15;
     if (guarded(S, e)) amt *= 0.5;
   }
+  if (e.boss || e.kind === 'bounty') amt *= 1 + relic(S, 'boss');
   const d = ignoreArmor ? amt : amt * (1 - e.armor);   // 장갑: 피해를 비율로 줄임 (레일건은 무시)
   e.hp -= d; e.hit = 0.08;
   if (e.hp <= 0) kill(S, e);
@@ -242,6 +280,7 @@ function kill(S, e) {
   S.gold += g;
   const [x, y] = pathPos(e.s);
   ev(S, { t: 'kill', x, y, boss: e.boss, gold: g });
+  if (e.kind === 'bounty') bountyWon(S);
   if (e.kind === 'split') for (const d of [-0.18, 0.18]) spawnEnemy(S, 'bit', Math.max(0, e.s + d));
   if (e.boss) {
     // 보스가 터지면 호위기도 함께 터져요
@@ -250,10 +289,14 @@ function kill(S, e) {
   }
 }
 function bossReward(S, w) {
-  if (!S.bossFirst[w]) {
+  const first = !S.bossFirst[w];
+  if (first || (S.pickCd <= 0 && S.picks.length < 3)) { S.picks.push(rollCards(S, w)); S.pickCd = PICK_GAP; ev(S, { t: 'pick' }); }
+  S.stones += first ? 3 : 1;
+  if (first) {
     S.bossFirst[w] = true;
     const g = 15 + w;
-    S.gems += g; ev(S, { t: 'bossFirst', wave: w, gems: g });
+    S.gems += g; ev(S, { t: 'bossFirst', wave: w, gems: g, stones: 3 });
+    openBoxes(S, DIFFS[S.diff].box);
     // 첫 보스 선물: 전설 포탑 하나 (자리가 없으면 보석 대신)
     if (w === 10) {
       const u = freeCells(S).length ? addUnit(S, (rng() * TYPES.length) | 0, 4) : null;
@@ -264,7 +307,7 @@ function bossReward(S, w) {
 
 // ================= 강화와 연구 =================
 const SPD_MAX = 20;
-const RES_MAX = { gold: 50, gem: 10 };
+const RES_MAX = { gold: 50, gem: 10, luck: 10 };
 const MAX_SPEED = 3;   // 배속은 처음부터 1~3배 중 자유롭게 골라요
 let ATK_BASE = 20, ATK_GROW = 1.16;
 function upCost(kind, L) { return kind === 'atk' ? Math.ceil(ATK_BASE * Math.pow(ATK_GROW, L)) : Math.ceil(50 * Math.pow(1.3, L)); }
@@ -279,6 +322,7 @@ function upgrade(S, type, kind) {
 }
 function resCost(key, L) {
   if (key === 'gold') return Math.ceil(200 * Math.pow(1.5, L));
+  if (key === 'luck') return Math.ceil(2000 * Math.pow(2.6, L));
   return Math.ceil(500 * Math.pow(1.8, L));
 }
 function research(S, key) {
@@ -299,8 +343,8 @@ function inRange(S, u, st) {
   }
   return out;
 }
-function unitFire(S, u, st) {
-  const list = inRange(S, u, st);
+function unitFire(S, u, st, atBounty) {
+  const list = inRange(S, u, st).filter(x => (x[0].kind === 'bounty') === !!atBounty);
   if (!list.length) return false;
   // 보스 먼저. 단, 호위기가 보스를 지키는 동안은 호위기부터
   const prio = e => e.kind === 'escort' ? 2 : e.boss ? 1 : 0;
@@ -310,6 +354,7 @@ function unitFire(S, u, st) {
   u.ang = Math.atan2(ey - uy, ex - ux);
   u.flash = 0.08;
   const T = TYPES[u.type], col = TIERS[u.tier].col;
+  if (u.tier === EXALT) { exaltFire(S, u, st, list, T.id, col); return true; }
   switch (T.id) {
     case 'pulse':
       S.shots.push({ kind: 'bullet', x: ux, y: uy, tgt: e, spd: 12, dmg: st.dmg, col });
@@ -351,13 +396,41 @@ function unitFire(S, u, st) {
   return true;
 }
 
+// 초월 포탑의 전용 공격
+function exaltFire(S, u, st, list, id, col) {
+  const ux = u.c + 0.5, uy = u.r + 0.5, [e, , ex, ey] = list[0];
+  if (id === 'pulse') {          // 폭풍 개틀링: 적 셋을 한꺼번에
+    for (const [o] of list.slice(0, 3)) S.shots.push({ kind: 'bullet', x: ux, y: uy, tgt: o, spd: 14, dmg: st.dmg, col });
+  } else if (id === 'mortar') {  // 초신성 박격포: 아주 넓게 터짐
+    S.shots.push({ kind: 'shell', x: ux, y: uy, sx: ux, sy: uy, tx: ex, ty: ey, t: 0, dur: 0.45, dmg: st.dmg, splash: 2.2, col, nova: true });
+  } else if (id === 'cryo') {    // 절대 영도: 사거리 안의 모든 적을 때리고 얼림
+    for (const [o, , x, y] of list) {
+      damage(S, o, st.dmg);
+      const f = o.boss ? 0.35 : 0.7;
+      if (f >= o.slowF || o.slowT < 0.3) { o.slowF = f; o.slowT = 1.6; }
+      ev(S, { t: 'beam', x1: ux, y1: uy, x2: x, y2: y, col: '#8fe9ff', w: 0.08, life: 0.12 });
+    }
+  } else {                       // 성운 관통포: 한 줄로 선 적을 모두 꿰뚫음
+    const dx = Math.cos(u.ang), dy = Math.sin(u.ang);
+    for (const o of S.enemies.slice()) {
+      if (o.hp <= 0) continue;
+      const [x, y] = pathPos(o.s), px = x - ux, py = y - uy;
+      if (o === e || (px * dx + py * dy > 0 && Math.abs(px * dy - py * dx) < 0.5)) damage(S, o, st.dmg, true);
+    }
+    ev(S, { t: 'beam', x1: ux, y1: uy, x2: ux + dx * 9, y2: uy + dy * 9, col, w: 0.2, life: 0.3, core: true });
+  }
+  ev(S, { t: 'sfx', k: id });
+}
+
 // ================= 뽑기와 자동 합성 =================
 const SUMMON_COST = 10, SUMMON10_COST = 90;
 const ODDS = [48, 28, 15, 7, 1.7, 0.3];        // 퍼센트, 일반→신화
 const PITY = 50;                               // 50번 안에 전설 이상 하나는 꼭 나와요
-function rollTier() {
-  let x = rng() * 100;
-  for (let i = 0; i < ODDS.length; i++) { if (x < ODDS[i]) return i; x -= ODDS[i]; }
+const LUCK_UP = [-1.1, 0, 0, 0.8, 0.25, 0.05];   // 행운 연구 한 단계마다 옮겨 가는 확률(%p)
+function oddsOf(S) { const L = S ? S.res.luck : 0; return ODDS.map((o, i) => +(o + LUCK_UP[i] * L).toFixed(2)); }
+function rollTier(S) {
+  let x = rng() * 100; const odds = oddsOf(S);
+  for (let i = 0; i < odds.length; i++) { if (x < odds[i]) return i; x -= odds[i]; }
   return 0;
 }
 function summon(S, n) {
@@ -369,7 +442,7 @@ function summon(S, n) {
   S.gems -= cost;
   for (let i = 0; i < k; i++) {
     S.pity++;
-    let tier = rollTier();
+    let tier = rollTier(S);
     if (S.pity >= PITY && tier < 4) tier = 4;
     if (tier >= 4) S.pity = 0;
     const u = addUnit(S, (rng() * TYPES.length) | 0, tier);
@@ -377,14 +450,19 @@ function summon(S, n) {
   }
   return k;
 }
+// 초월 목표로 정한 재료는 필요한 개수만큼 합치지 않고 남겨 둬요
+function keepCount(S, type, tier) {
+  if (S.goal < 0) return 0;
+  return RECIPES[S.goal].filter(m => m.type === type && m.tier === tier).length;
+}
 function autoMerge(S) {
   let merged = true;
   while (merged) {
     merged = false;
-    for (let tier = 0; tier < TIERS.length - 1 && !merged; tier++) {
+    for (let tier = 0; tier < MYTH && !merged; tier++) {
       for (let t = 0; t < TYPES.length && !merged; t++) {
         const list = S.units.filter(u => u.type === t && u.tier === tier);
-        if (list.length >= 2) {
+        if (list.length - keepCount(S, t, tier) >= 2) {
           const [a, b] = list;
           S.units = S.units.filter(o => o !== a && o !== b);
           const u = addUnit(S, (rng() * TYPES.length) | 0, tier + 1, a.c, a.r);
@@ -396,15 +474,135 @@ function autoMerge(S) {
   }
 }
 
+// ================= 초월 조합 =================
+// 종류마다 하나씩. 재료가 다 모이면 만들 수 있어요
+const EXALTS = [
+  { name: '폭풍 개틀링', desc: '적 셋을 한꺼번에 연사해요' },
+  { name: '초신성 박격포', desc: '아주 넓은 폭발로 무리를 쓸어요' },
+  { name: '절대 영도', desc: '사거리 안의 모든 적을 때리고 크게 느리게 해요' },
+  { name: '성운 관통포', desc: '한 줄로 선 적을 모두 꿰뚫어요. 장갑 무시' },
+];
+const M = (type, tier) => ({ type, tier });
+const RECIPES = [
+  [M(0, 5), M(3, 5), M(1, 4)],
+  [M(1, 5), M(0, 5), M(2, 4)],
+  [M(2, 5), M(1, 5), M(3, 4)],
+  [M(3, 5), M(2, 5), M(0, 4)],
+];
+const STAR_MAX = 10, STAR_UP = 0.2;
+function exaltOf(S, i) { return S.units.find(u => u.type === i && u.tier === EXALT); }
+function setGoal(S, i) { S.goal = S.goal === i || exaltOf(S, i) ? -1 : i; return S.goal; }
+// 재료마다 가지고 있는 포탑(없으면 null)
+function materials(S, i) {
+  const used = new Set();
+  return RECIPES[i].map(m => { const u = S.units.find(o => o.type === m.type && o.tier === m.tier && !used.has(o)) || null; if (u) used.add(u); return u; });
+}
+function canExalt(S, i) { return !exaltOf(S, i) && materials(S, i).every(Boolean); }
+function exalt(S, i) {
+  if (!canExalt(S, i)) return false;
+  const mats = materials(S, i), at = mats[0];
+  S.units = S.units.filter(u => !mats.includes(u));
+  const u = addUnit(S, i, EXALT, at.c, at.r); u.star = 0;
+  if (S.goal === i) S.goal = -1;
+  ev(S, { t: 'exalt', i, x: at.c + 0.5, y: at.r + 0.5 });
+  return true;
+}
+// 초월 강화: 같은 종류 신화 하나를 바치면 별 하나
+function canStar(S, i) { const u = exaltOf(S, i); return !!u && u.star < STAR_MAX && S.units.some(o => o.type === i && o.tier === MYTH); }
+function addStar(S, i) {
+  if (!canStar(S, i)) return false;
+  const m = S.units.find(o => o.type === i && o.tier === MYTH), u = exaltOf(S, i);
+  S.units = S.units.filter(o => o !== m); u.star++;
+  ev(S, { t: 'star', i, star: u.star, x: u.c + 0.5, y: u.r + 0.5 });
+  return true;
+}
+
+// ================= 유물 상자 =================
+const FINAL_BOX = 5;
+function openBoxes(S, n) {
+  const got = [];
+  for (let k = 0; k < n; k++) {
+    const pool = RELICS.map((_, i) => i).filter(i => S.relics[i] < RELIC_MAX);
+    if (!pool.length) { S.stones += 2; continue; }
+    const i = pool[Math.floor(rng() * pool.length)];
+    S.relics[i]++; got.push({ i, lv: S.relics[i] });
+  }
+  if (got.length) ev(S, { t: 'relic', got });
+  return got;
+}
+
+// ================= 행운석 도박 =================
+const GAMBLES = [
+  { name: '희귀 도박', tier: 2, cost: 1, p: 60 },
+  { name: '영웅 도박', tier: 3, cost: 2, p: 30 },
+  { name: '전설 도박', tier: 4, cost: 3, p: 12 },
+];
+const FAIL_UP = 5;   // 꽝이면 다음 확률 +5%p, 성공하면 처음으로
+function gambleOdds(S, i) { return Math.min(100, GAMBLES[i].p + FAIL_UP * S.luckFail[i] + relic(S, 'dice') * 100); }
+function gamble(S, i) {
+  const G = GAMBLES[i]; if (!G) return null;
+  if (S.stones < G.cost) return null;
+  if (!freeCells(S).length) { ev(S, { t: 'full' }); return null; }
+  S.stones -= G.cost;
+  if (rng() * 100 >= gambleOdds(S, i)) { S.luckFail[i]++; return { win: false }; }
+  S.luckFail[i] = 0;
+  const u = addUnit(S, (rng() * TYPES.length) | 0, G.tier);
+  return { win: true, tier: u.tier, type: u.type };
+}
+
+// ================= 현상금 보스 =================
+const BOUNTY_TIME = 45, BOUNTY_CD = 300;   // 게임 시간(초). 배속을 올리면 그만큼 빨리 돌아와요
+function bountyOf(S) { return S.enemies.find(e => e.kind === 'bounty' && e.hp > 0); }
+function callBounty(S) {
+  if (S.bountyCd > 0 || bountyOf(S)) return false;
+  const e = spawnEnemy(S, 'bounty'); e.name = '현상금 보스'; e.left = BOUNTY_TIME;
+  S.bountyCd = BOUNTY_CD;
+  ev(S, { t: 'bounty' });
+  return true;
+}
+function bountyWon(S) {
+  S.stones += 1; ev(S, { t: 'bountyWin', stones: 1 });
+  if (rng() < 0.25) openBoxes(S, DIFFS[S.diff].box);
+}
+
+// ================= 보스 보상 카드 =================
+const PICK_GAP = 1800;   // 이미 잡았던 보스는 게임 시간 30분에 한 번만 카드를 줘요
+function rollCards(S, w) {
+  const take = (a, n) => { const out = []; while (out.length < n) out.push(a.splice(Math.floor(rng() * a.length), 1)[0]); return out; };
+  const gem = 8 + Math.floor(w / 5);
+  const sure = [{ k: 'gem', n: gem }, { k: 'stone', n: 2 }, { k: 'gold', n: Math.ceil(killGold(S, w) * 200) }, { k: 'box', n: 1 }];
+  const luck = [{ k: 'unit', tier: 4, p: 25 }, { k: 'unit', tier: 5, p: 10 }, { k: 'gem', n: gem * 5, p: 25 }, { k: 'box', n: 3, p: 35 }, { k: 'stone', n: 8, p: 30 }];
+  const cards = [...take(sure, 2), ...take(luck, 1)];
+  return take(cards, 3);
+}
+// 가장 먼저 받은 카드 묶음에서 하나를 골라요
+function pickCard(S, i) {
+  const c = S.picks[0] && S.picks[0][i]; if (!c) return null;
+  S.picks.shift();
+  const out = { card: c, win: c.p == null || rng() * 100 < c.p };
+  if (!out.win) return out;
+  if (c.k === 'gem') S.gems += c.n;
+  else if (c.k === 'stone') S.stones += c.n;
+  else if (c.k === 'gold') S.gold += c.n;
+  else if (c.k === 'box') out.got = openBoxes(S, c.n);
+  else if (freeCells(S).length) { const u = addUnit(S, (rng() * TYPES.length) | 0, c.tier); out.tier = u.tier; out.type = u.type; }
+  else { out.gems = c.tier === MYTH ? 120 : 40; S.gems += out.gems; }   // 자리가 없으면 보석으로
+  return out;
+}
+
 function step(S, dt) {
   if (!(dt > 0)) return;
   if (dt > MAX_DT) dt = MAX_DT;
   S.playT += dt;
   autoMerge(S);
+  if (S.pickCd > 0) S.pickCd -= dt;
+  if (S.bountyCd > 0) S.bountyCd -= dt;
+  const bounty = bountyOf(S);
+  if (bounty && (bounty.left -= dt) <= 0) { S.enemies = S.enemies.filter(e => e !== bounty); ev(S, { t: 'bountyLost' }); }
   S.t -= dt;
   if (S.phase === 'prep') {
-    if (S.t <= 0) startWave(S);
-    return;
+    if (S.t <= 0) { startWave(S); return; }
+    if (!bountyOf(S)) return;   // 현상금 보스가 있으면 쉬는 동안에도 계속 쏴요
   }
   if (S.phase === 'wave' && S.spawnLeft > 0) {
     S.spawnT -= dt;
@@ -434,6 +632,8 @@ function step(S, dt) {
     if (u.cdT <= 0) {
       const st = unitStats(S, u);
       if (unitFire(S, u, st)) u.cdT = st.cd; else u.cdT = 0.05;
+      // 현상금 보스는 쉬는 포탑만, 따로 재는 시간으로 쏴요. 그래서 웨이브를 막는 힘은 조금도 줄지 않아요
+      if (u.cdT === 0.05 && bounty && !(S.playT < u.bT) && unitFire(S, u, st, true)) u.bT = S.playT + st.cd;
     }
   }
   // 탄
@@ -455,14 +655,15 @@ function step(S, dt) {
           const [x, y] = pathPos(e.s);
           if (Math.hypot(x - b.tx, y - b.ty) <= b.splash) damage(S, e, b.dmg);
         }
-        ev(S, { t: 'ring', x: b.tx, y: b.ty, col: '#ff9b4a', life: 0.3, rad: b.splash, fill: true });
+        ev(S, { t: 'ring', x: b.tx, y: b.ty, col: b.nova ? b.col : '#ff9b4a', life: b.nova ? 0.45 : 0.3, rad: b.splash, fill: true });
       }
     }
   }
   S.shots = S.shots.filter(b => !b.dead);
   S.enemies = S.enemies.filter(e => e.hp > 0);
   // 웨이브 판정
-  if (S.spawnLeft === 0 && S.enemies.length === 0) clearWave(S);
+  if (S.phase === 'prep') return;
+  if (S.spawnLeft === 0 && !S.enemies.some(e => e.kind !== 'bounty')) clearWave(S);
   else if (S.t <= 0) failWave(S);
 }
 
@@ -505,11 +706,13 @@ function ultStats(i, lv) {
 function totalDps(S) { let p = 0; for (const u of S.units) p += unitStats(S, u).dps; return p; }
 function loopDiff(a, b) { return ((a - b) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2; }   // 궤도에서 b→a 가까운 쪽 거리
 function fireUlt(S, i) {
-  const live = S.enemies.filter(e => e.hp > 0), st = ultStats(i, S.ults[i].lv), id = ULTS[i].id;
+  // 현상금 보스는 다른 적이 없을 때만 겨눠요
+  const all = S.enemies.filter(e => e.hp > 0), foes = all.filter(e => e.kind !== 'bounty'), live = foes.length ? foes : all;
+  const boost = 1 + relic(S, 'ult'), st = ultStats(i, S.ults[i].lv), id = ULTS[i].id;
   if (!live.length) return false;
   const out = { t: 'ult', id };
   if (id === 'bolt') {
-    const P = totalDps(S) * st.mul, pts = [];
+    const P = totalDps(S) * st.mul * boost, pts = [];
     let cur = live[Math.floor(rng() * live.length)]; const hit = new Set();
     while (cur && hit.size < st.targets) {
       hit.add(cur); pts.push(pathPos(cur.s));
@@ -525,7 +728,7 @@ function fireUlt(S, i) {
     if (bn < 3) return false;   // 모인 적이 없으면 기다림
     S.hole = { s: best.s, t: HOLE_TIME, tick: 0, mul: st.mul };
   } else if (id === 'strike') {
-    const e = live.reduce((a, b) => b.hp > a.hp ? b : a), P = totalDps(S) * st.mul, [x, y] = pathPos(e.s);
+    const e = live.reduce((a, b) => b.hp > a.hp ? b : a), P = totalDps(S) * st.mul * boost, [x, y] = pathPos(e.s);
     for (const o of live) {
       const [ox, oy] = pathPos(o.s);
       if (o !== e && Math.hypot(ox - x, oy - y) > 1) continue;
@@ -550,7 +753,7 @@ function stepUlts(S, dt) {
   if (!h) return;
   h.t -= dt; h.tick -= dt;
   const boom = h.tick <= 0; if (boom) h.tick = 0.25;
-  const P = boom ? totalDps(S) * h.mul * 0.25 : 0;
+  const P = boom ? totalDps(S) * h.mul * 0.25 * (1 + relic(S, 'ult')) : 0;
   for (const e of S.enemies.slice()) {
     if (e.hp <= 0) continue;
     const d = loopDiff(h.s, e.s);
@@ -562,41 +765,89 @@ function stepUlts(S, dt) {
 }
 
 // ================= 저장 =================
-function serialize(S) {
-  return JSON.stringify({
-    v: 1, wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
-    units: S.units.map(u => ({ type: u.type, tier: u.tier, c: u.c, r: u.r })),
+// 한 난이도 안에서만 쓰는 진행
+function runData(S) {
+  return {
+    wave: S.wave, best: S.best, gold: S.gold, gems: S.gems, kills: S.kills,
+    units: S.units.map(u => u.star ? { type: u.type, tier: u.tier, c: u.c, r: u.r, star: u.star } : { type: u.type, tier: u.tier, c: u.c, r: u.r }),
     ups: S.ups, res: S.res, bossFirst: S.bossFirst, pity: S.pity, ended: S.ended, playT: S.playT, nTypes: TYPES.length,
-    ults: S.ults.map(u => u.lv),
-  });
+    goal: S.goal, picks: S.picks, pickCd: S.pickCd, bountyCd: S.bountyCd,
+  };
 }
+// 모든 난이도가 함께 쓰는 것: 유물, 행운석, 궁극 무기
+function sharedData(S) {
+  return { diff: S.diff, open: S.open, runs: S.runs, relics: S.relics, stones: S.stones, luckFail: S.luckFail, ults: S.ults.map(u => u.lv) };
+}
+function serialize(S) { return JSON.stringify({ v: 1, ...runData(S), ...sharedData(S) }); }
 function num(x, d) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : d; }
+function int(x, max) { return Math.min(max, Math.floor(num(x, 0))); }
+function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+function goodCard(c) {
+  if (!isObj(c) || (c.p != null && !(c.p > 0))) return false;
+  return c.k === 'unit' ? c.tier === 4 || c.tier === 5 : ['gem', 'stone', 'gold', 'box'].includes(c.k) && num(c.n, 0) > 0;
+}
+function loadRun(S, o) {
+  S.wave = Math.max(1, num(o.wave, 1) | 0); S.best = Math.max(S.wave, num(o.best, 1) | 0);
+  S.gold = num(o.gold, 0); S.gems = num(o.gems, 0); S.kills = num(o.kills, 0);
+  S.units = [];
+  S.pity = Math.min(PITY - 1, num(o.pity, 0) | 0); S.ended = o.ended === true; S.playT = num(o.playT, 0);
+  for (const u of o.units) {
+    // 예전 저장(포탑 5종)의 아크 코일은 남은 4종 중 하나로 바꿔 줘요
+    if (u && u.type === 4 && !o.nTypes) u.type = (rng() * TYPES.length) | 0;
+    if (!u || !(u.type >= 0 && u.type < TYPES.length) || !(u.tier >= 0 && u.tier < TIERS.length)) continue;
+    if (!(u.c >= 1 && u.c <= 6 && u.r >= 1 && u.r <= 6) || !cellFree(S, u.c, u.r)) continue;
+    if (u.tier === EXALT && exaltOf(S, u.type)) continue;
+    const n = { id: S.nextId++, c: u.c, r: u.r, type: u.type | 0, tier: u.tier | 0, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 };
+    if (n.tier === EXALT) n.star = int(u.star, STAR_MAX);
+    S.units.push(n);
+  }
+  S.ups = TYPES.map((_, i) => ({ atk: num(o.ups[i] && o.ups[i].atk, 0) | 0, spd: Math.min(SPD_MAX, num(o.ups[i] && o.ups[i].spd, 0) | 0) }));
+  const r = o.res || {};
+  for (const k in RES_MAX) S.res[k] = Math.min(RES_MAX[k], num(r[k], 0) | 0);
+  S.bossFirst = {};
+  if (isObj(o.bossFirst)) for (const k in o.bossFirst) if (o.bossFirst[k] === true) S.bossFirst[k] = true;
+  S.goal = RECIPES[o.goal] && !exaltOf(S, o.goal) ? o.goal : -1;
+  S.picks = Array.isArray(o.picks) ? o.picks.filter(p => Array.isArray(p) && p.length === 3 && p.every(goodCard)) : [];
+  S.pickCd = Math.min(PICK_GAP, num(o.pickCd, 0)); S.bountyCd = Math.min(BOUNTY_CD, num(o.bountyCd, 0));
+}
+function goodRun(o) { return isObj(o) && Array.isArray(o.units) && Array.isArray(o.ups); }
+function loadShared(S, o) {
+  S.diff = int(o.diff, DIFFS.length - 1); S.open = Math.max(S.diff, int(o.open, DIFFS.length - 1));
+  S.runs = {};
+  if (isObj(o.runs)) DIFFS.forEach((_, d) => { if (d !== S.diff && d <= S.open && goodRun(o.runs[d])) S.runs[d] = o.runs[d]; });
+  RELICS.forEach((_, i) => { S.relics[i] = int(Array.isArray(o.relics) ? o.relics[i] : 0, RELIC_MAX); });
+  GAMBLES.forEach((_, i) => { S.luckFail[i] = int(Array.isArray(o.luckFail) ? o.luckFail[i] : 0, 100); });
+  S.stones = int(o.stones, 1e9);
+  if (Array.isArray(o.ults)) S.ults.forEach((u, i) => { u.lv = Math.min(ULT_MAX, num(o.ults[i], 0) | 0); u.cd = u.lv ? ULTS[i].cd / 2 : 0; });
+}
 function loadSave(str) {
   try {
     const o = JSON.parse(str);
-    if (!o || o.v !== 1 || !Array.isArray(o.units) || !Array.isArray(o.ups)) return newState();
+    if (!o || o.v !== 1 || !goodRun(o)) return newState();
     const S = newState();
-    S.wave = Math.max(1, num(o.wave, 1) | 0); S.best = Math.max(S.wave, num(o.best, 1) | 0);
-    S.gold = num(o.gold, 0); S.gems = num(o.gems, 0); S.kills = num(o.kills, 0);
-    S.units = []; S.events = [];
-    S.pity = Math.min(PITY - 1, num(o.pity, 0) | 0); S.ended = o.ended === true; S.playT = num(o.playT, 0);
-    for (const u of o.units) {
-      // 예전 저장(포탑 5종)의 아크 코일은 남은 4종 중 하나로 바꿔 줘요
-      if (u && u.type === 4 && !o.nTypes) u.type = (rng() * TYPES.length) | 0;
-      if (!u || !(u.type >= 0 && u.type < TYPES.length) || !(u.tier >= 0 && u.tier < TIERS.length)) continue;
-      if (!(u.c >= 1 && u.c <= 6 && u.r >= 1 && u.r <= 6) || !cellFree(S, u.c, u.r)) continue;
-      S.units.push({ id: S.nextId++, c: u.c, r: u.r, type: u.type | 0, tier: u.tier | 0, cdT: rng() * 0.5, ang: -Math.PI / 2, flash: 0 });
-    }
-    S.ups = TYPES.map((_, i) => ({ atk: num(o.ups[i] && o.ups[i].atk, 0) | 0, spd: Math.min(SPD_MAX, num(o.ups[i] && o.ups[i].spd, 0) | 0) }));
-    const r = o.res || {};
-    for (const k in RES_MAX) S.res[k] = Math.min(RES_MAX[k], num(r[k], 0) | 0);
-    if (Array.isArray(o.ults)) S.ults.forEach((u, i) => { u.lv = Math.min(ULT_MAX, num(o.ults[i], 0) | 0); u.cd = u.lv ? ULTS[i].cd / 2 : 0; });
-    S.bossFirst = {};
-    if (o.bossFirst && typeof o.bossFirst === 'object') for (const k in o.bossFirst) if (o.bossFirst[k] === true) S.bossFirst[k] = true;
+    loadShared(S, o); loadRun(S, o); S.events = [];
     // 궁극 무기가 생기기 전 저장: 이미 잡은 보스의 늘어난 보석(차액)을 한 번 채워 줘요
     if (!Array.isArray(o.ults)) for (const k in S.bossFirst) S.gems += 5 + Math.ceil(+k / 2) || 0;
+    // 유물이 생기기 전 저장: 이미 잡은 보스의 유물 상자와 행운석, 이미 본 엔딩의 다음 난이도를 채워 줘요
+    if (!Array.isArray(o.relics)) {
+      const n = Object.keys(S.bossFirst).length;
+      if (S.ended) S.open = Math.max(S.open, 1);
+      S.stones += n * 3;
+      if (n) { openBoxes(S, n + (S.ended ? FINAL_BOX : 0)); S.events = [{ t: 'welcome', stones: n * 3, got: S.events.flatMap(e => e.got || []) }]; }
+    }
     return S;
   } catch (e) { return newState(); }
+}
+// 난이도 바꾸기: 지금 진행은 그대로 멈춰 두고, 처음 가는 난이도는 1웨이브부터. 새 상태를 돌려줘요
+function switchDiff(S, d) {
+  if (!DIFFS[d] || d === S.diff || d > S.open) return S;
+  const o = JSON.parse(serialize(S)), runs = { ...o.runs, [S.diff]: JSON.parse(JSON.stringify(runData(S))) }, next = runs[d];
+  delete runs[d];
+  const T = newState();
+  loadShared(T, { ...o, diff: d, runs });
+  if (next) loadRun(T, next);
+  T.events = [];
+  return T;
 }
 
 const API = {
@@ -607,8 +858,10 @@ const API = {
   newState, pathPos, baseHp, isBoss, waveKind, killGold, startWave, step,
   unitStats, freeCells, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
-  gemChance,
-  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; },
+  gemChance, oddsOf, MYTH, EXALT, DIFFS, switchDiff, RELICS, RELIC_MAX, openBoxes, relic,
+  EXALTS, RECIPES, STAR_MAX, STAR_UP, exaltOf, setGoal, materials, canExalt, exalt, canStar, addStar,
+  GAMBLES, FAIL_UP, gambleOdds, gamble, BOUNTY_TIME, BOUNTY_CD, bountyOf, callBounty, rollCards, pickCard,
+  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; if (o.diff) o.diff.forEach((h, i) => { DIFFS[i].hp = h; }); },
 };
 root.IDLE = API;
 if (typeof module !== 'undefined') module.exports = API;
