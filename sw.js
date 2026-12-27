@@ -1,5 +1,5 @@
 // '방랑 궁수'를 지웠어요. 이 파일은 아이폰에 남아 있던 궁수 저장 파일을 지우고 스스로 물러나요.
-// 하위 폴더 게임(escape/, janggi/, defense/)의 캐시와 서비스워커는 건드리지 않아요.
+// 하위 폴더 게임(janggi/, defense/ 등)의 캐시와 서비스워커는 건드리지 않아요.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
