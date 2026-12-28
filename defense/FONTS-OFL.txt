@@ -1,5 +1,5 @@
-bagel.woff2 (Bagel Fat One)
-Copyright 2022 The Bagel Fat Project Authors (https://github.com/JAMO-TYPEFACE/BagelFat)
+orbit.woff2 (Orbit)
+Copyright 2022 The Orbit Project Authors (https://github.com/JAMO-TYPEFACE/Orbit)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -94,8 +94,8 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ----
-jua.woff2 (Jua)
-Copyright 2018 The Jua Project Authors
+plex.woff2 (IBM Plex Sans KR)
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at:
+

@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="성운 방어선">
-<meta name="theme-color" content="#8f7bea">
+<meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -181,15 +181,9 @@ p{margin:0;line-height:1.6;color:var(--dim)}
 #countBar{height:10px;margin-top:5px;border-radius:2px;background:rgba(0,0,0,.6);border:1px solid rgba(255,120,100,.45);position:relative;overflow:hidden;transform:skewX(-20deg)}
 #countFill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(180deg,#ff9a6a,#e0303a);box-shadow:none;transition:width .2s}
 .iconbtn.sq{border-radius:12px;background:rgba(8,12,22,.72)}
-#steps{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;padding:8px 12px 0}
-#steps i{position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
-#steps i b{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ffd36b,#ffb02e);box-shadow:0 0 6px rgba(255,190,60,.6)}
-#steps i.f{background:rgba(255,80,90,.4)}
-#steps i.f b{background:linear-gradient(90deg,#ff8a8a,#ff4d5e)}
 #stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:visible}
 #tilt{pointer-events:none;perspective:800px;perspective-origin:50% 62%}
-#cv{pointer-events:auto;transform:rotateX(38deg);transform-origin:50% 62%;border-radius:8px;box-shadow:0 40px 60px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.14),0 0 60px rgba(120,170,255,.2)}
-#quick{position:absolute;right:8px;top:14px;display:grid;gap:8px;z-index:3}
+#cv{pointer-events:auto;transform:rotateX(26deg);transform-origin:50% 62%;border-radius:8px;box-shadow:0 40px 60px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.14),0 0 60px rgba(120,170,255,.2)}
 .qb{width:44px;height:44px;border-radius:13px;background:rgba(10,14,24,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line2);font-size:11px;font-weight:800;line-height:1.1;color:var(--ink)}
 .qb.on{border-color:#ffd36b;color:#ffd36b;box-shadow:0 0 12px rgba(255,200,80,.35)}
 /* 궁극 무기 칸 5개 */
@@ -327,9 +321,9 @@ p{margin:0;line-height:1.6;color:var(--dim)}
 .btn.go:disabled{opacity:1;filter:none;background:#222b40;color:#8390aa;box-shadow:0 3px 0 #141a29}
 .btn.go:disabled small{color:#d3daea}
 
-/* ===== 캡슐 행성: 파스텔 행성 전장 + 캡슐 뽑기 기계 ===== */
-@font-face{font-family:"Bagel";src:url(bagel.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Jua";font-weight:100 900;src:url(jua.woff2) format("woff2");font-display:swap}
+/* ===== 블랙홀 궤도: 강착 원반 전장 + 뽑기를 도는 포탑 4개 ===== */
+@font-face{font-family:"Orbit";src:url(orbit.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Plex";font-weight:100 900;src:url(plex.woff2) format("woff2");font-display:swap}
 .ni.off{opacity:.45}
 button:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
 #stage{min-height:120px}
@@ -337,121 +331,84 @@ button:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 #toast{color:#fff;background:rgba(20,16,28,.92);top:calc(env(safe-area-inset-top,0px) + 128px);font-size:13px;width:max-content;max-width:78%}
 #nUp .dot{display:none}
-.up b[style]{color:var(--stone,#7dffc4)!important}
-.pity .t b[style]{color:var(--stone,#7dffc4)!important}
-:root{--font:"Jua","Apple SD Gothic Neo",sans-serif;--ink:#43235c;--dim:#7a5c92;--faint:#9a82ae;--line:rgba(67,35,92,.14);--line2:rgba(67,35,92,.25);--hi:#fff;--glass:#fff;--glass2:#fff;--well:#efe4fa;--gold:#8a5200;--gem:#6a3fc0;--red:#ff4f74;--yel:#ffcf33;color-scheme:light}
-html,body{background:#b79cf2}
-#app{background:
- radial-gradient(circle at 88% 15%,#ffe9a8 0 26px,transparent 27px),
- radial-gradient(ellipse 60px 9px at 12% 23%,#fff8 98%,transparent),radial-gradient(ellipse 46px 8px at 92% 30%,#fff8 98%,transparent),
- linear-gradient(180deg,#8f7bea 0,#c6a2f0 30%,#ffc4c9 56%,#ffe0bd 100%)}
-b,strong,.up b{font-weight:400}
-#top{grid-template-columns:auto 1fr 44px 44px;padding:20px 12px 0;gap:9px}
-#waveBox{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:3px 13px 5px;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:400 27px/1 "Bagel"}
-#waveBox small{font:400 13px "Jua"!important} #waveBox em{font:400 12px "Jua";color:#b3264a}
-#hpw .bn{font:400 14px "Jua"} #hpw .bn span,#hpw.prep .bn span:first-child,#hpw .bn span:last-child{color:#fff;text-shadow:0 2px 0 var(--ink),0 0 3px var(--ink)}
-#countBar{transform:none;height:16px;border:3px solid var(--ink);border-radius:9px;background:#fff} #countFill{background:linear-gradient(#ff8ba3 45%,var(--red) 46%);border-radius:5px}
-.rb{width:44px;height:44px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);color:var(--ink);font:400 17px "Bagel";backdrop-filter:none;-webkit-backdrop-filter:none}
-.rb.on{background:var(--yel);border-color:var(--ink);color:var(--ink);box-shadow:0 4px 0 var(--ink)} .rb:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-#steps{padding:13px 14px 0;gap:5px} #steps i{height:9px;border-radius:5px;background:#fff8;border:2px solid var(--ink)} #steps i b{background:var(--yel);box-shadow:none} #steps i.f{background:#ffb3c4} #steps i.f b{background:var(--red)}
-#cv{border-radius:30px;box-shadow:0 0 0 4px var(--ink),0 30px 0 0 #d98f5a,0 30px 0 4px var(--ink),0 54px 26px 4px rgba(67,35,92,.35)}
-#stage{margin:4px 8px 22px}
-.sb{position:absolute;width:52px;height:52px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);color:var(--ink);font:400 11px/1 "Jua";gap:1px;z-index:3;white-space:nowrap}
-.sb svg{width:20px;height:20px;color:color-mix(in srgb,var(--c) 78%,#43235c)} .sb:active{transform:translateY(3px);box-shadow:none}
-#arms{gap:10px;padding:0 12px 6px}
-.ar{width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:color-mix(in srgb,var(--c) 45%,#fff);color:var(--ink);box-shadow:inset 5px 6px 0 -1px #fff9} .ar svg{filter:none;width:22px;height:22px}
-.ar .cd{border-radius:50%;background:conic-gradient(transparent var(--p,100%),rgba(67,35,92,.5) 0)} .ar em{font:400 11px "Jua";background:var(--ink);color:#fff;bottom:-7px}
-.ar.lock{border:3px dashed var(--ink);background:#fff6;color:var(--dim);box-shadow:none}
-#floor{flex:none;position:relative;display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);grid-template-rows:1fr 1fr;gap:9px 9px;padding:8px 12px 0;height:clamp(172px,25vh,204px)}
+.up b{white-space:normal} .rc small{font-size:11px} h2::after{display:none} h1,h2{letter-spacing:0;padding:0} .kicker,#revealTitle,#revealTitle.hi{letter-spacing:0;padding:0}
+.ar svg{filter:none} .pc .art svg{filter:none} .btn.go{background:var(--go,#1b8a4c);box-shadow:none} .btn.go:disabled{background:#2a2c33;color:#a4aaba;box-shadow:none}
+.big{border:0;box-shadow:none} .screen{background:rgba(4,4,6,.86)} .screen.sheet{background:rgba(4,4,6,.62)} #summonBtn.ready::after{display:none}
+.sb span,.ni{color:var(--ink)} .sb.wait{opacity:.6}
+.quick{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+:root{--font:"Plex",sans-serif;--ink:#f3ece4;--dim:#a99f97;--faint:#7c736d;--line:#2a2421;--line2:#4a3f39;--hi:transparent;--glass:#15110f;--glass2:#1f1917;--well:#0a0807;--gold:#ffc861;--gem:#cdb6ff;--red:#ff5a3c;--hot:#ffb23e}
+html,body{background:#000}
+#app{background:radial-gradient(70% 26% at 50% 100%,#3a1a08 0,transparent 100%),radial-gradient(90% 34% at 50% 34%,#1c100a 0,#000 100%)}
+#top{grid-template-columns:44px 1fr 44px;padding:10px 12px 0;gap:8px}
+.cb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:none;color:var(--ink);font:400 16px "Orbit"}
+.cb.on{background:var(--ink);color:#000}
+#mid{display:grid;justify-items:center;gap:5px}
+#waveBox{background:none;border:0;padding:0;display:flex;align-items:baseline;gap:7px;color:var(--ink)} #waveNum{font:400 34px/1 "Orbit"} #waveBox small{font:600 12px "Plex";order:2} #waveBox em{font:600 12px "Plex";order:3}
+#hpw{width:100%} #hpw .bn{font-size:12px;font-weight:600;justify-content:center;gap:10px} #hpw .bn span:first-child{color:var(--dim)}
+#countBar{transform:none;border:0;height:3px;border-radius:2px;background:#2a2421;margin-top:6px} #countFill{left:0;right:0;margin:0 auto;background:linear-gradient(90deg,transparent,var(--hot) 20% 80%,transparent)}
+#cv{border-radius:50% / 50%;border-radius:26px;box-shadow:0 0 70px rgba(255,140,40,.2)}
+#stage{margin:6px 0 4px}
+#res{padding:0 16px;gap:16px} #res .cur{background:none;border:0;padding:0;font:400 17px "Orbit"} #powTxt{font:400 15px "Orbit"} #powTxt span{font:600 12px "Plex"} #powTxt svg{color:var(--hot)}
+#ring{position:relative;flex:none;height:262px;margin-top:2px;overflow:hidden}
+#ring svg.orb{position:absolute;left:50%;top:0;width:390px;height:262px;margin-left:-195px;pointer-events:none}
 #deck{display:contents}
-.tile{position:relative;min-width:0;border-radius:20px;border:3px solid var(--ink);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 40%,#fff),color-mix(in srgb,var(--c) 78%,#fff));box-shadow:0 4px 0 var(--ink);overflow:hidden;color:var(--ink);text-align:left;display:block;padding:0}
-.tile canvas{position:absolute;right:-9px;top:-7px;height:86%;width:auto;aspect-ratio:1}
-.tile .rk{position:absolute;left:9px;top:7px;font:400 14px/1 "Jua"} .tile .nm{position:absolute;left:9px;top:24px;font:400 11px/1 "Jua";max-width:46px;white-space:normal;word-break:keep-all;line-height:1.1}
-.tile .lvl{position:absolute;left:5px;right:5px;bottom:5px;height:27px;border-radius:13px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 9px;font:400 14px "Bagel";white-space:nowrap} .tile .lvl span{display:flex;align-items:center;gap:4px;font:400 13px "Jua"}
-.tile.can .lvl{background:#1f9d57;color:#fff} .tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-#summonBtn{all:unset;box-sizing:border-box;cursor:pointer;position:relative;grid-column:2;grid-row:1/3;margin-top:-26px;color:#fff;text-align:center}
-#summonBtn .dome{position:absolute;left:5px;right:5px;top:0;bottom:44%;border-radius:62px 62px 14px 14px;border:3px solid var(--ink);background:linear-gradient(120deg,#fff 0 12%,#dff3ff 13%);overflow:hidden}
-.dome i{position:absolute;width:30px;height:30px;border-radius:50%;border:2.500px solid var(--ink);background:linear-gradient(var(--k) 47%,var(--ink) 48% 54%,#fff 55%)}
-.dome::after{content:"";position:absolute;left:12px;top:12px;width:13px;height:38px;border-radius:9px;background:#fffc;transform:rotate(18deg)}
-#summonBtn .box{position:absolute;left:0;right:0;bottom:0;height:52%;border-radius:16px 16px 24px 24px;border:3px solid var(--ink);background:linear-gradient(#ff7390,var(--red) 60%,#dd2f58);box-shadow:0 5px 0 var(--ink);display:grid;justify-items:center;align-content:center;gap:4px}
-#summonBtn .word{font:400 34px/1 "Bagel";color:#fff;text-shadow:0 3px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink)}
-#summonBtn small{display:flex;gap:6px;align-items:center;margin:0;background:var(--yel);color:var(--ink);border:2.500px solid var(--ink);border-radius:14px;padding:1px 14px;font:400 17px "Bagel"}
-#summonBtn em{font:400 12px "Jua";background:none;color:#fff;padding:0;margin:0}
-#summonBtn:active .dome i{animation:shake .15s infinite} #summonBtn.ready::after{display:none} #summonBtn.off{filter:saturate(.45)}
-#res{padding:0 14px;gap:8px;justify-content:space-between} #res .cur,#powTxt{background:#fff;border:0;border-radius:14px;padding:4px 12px;font:400 16px "Jua"!important;color:var(--ink);margin:0} #powTxt span{font:400 12px "Jua"} #powTxt svg{color:var(--red)}
-#dock{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:15px 12px 10px}
-.ni{height:44px;border-radius:22px;background:#fff;display:flex;align-items:center;justify-content:center;gap:4px;font:400 14px "Jua";color:var(--ink);white-space:nowrap} .ni svg{width:18px;height:18px;color:var(--red)} .ni .dot,.sb .dot{top:-3px;right:2px}
-.dot{background:var(--red);box-shadow:0 0 0 2.500px #fff;width:11px;height:11px}
-.sheet .card{background:#fbf5ff;border:4px solid var(--ink);border-bottom:0;border-radius:30px 30px 0 0}
-#sheetHead b{font:400 23px "Bagel"} .up,.ex,.rl,.df,.slot{border-radius:20px;border-width:2.500px} .slot,.pc,.df{border-color:var(--ink)}
-.up canvas,.ex .hd canvas,#sheetHead canvas,.mt canvas{background:#e3d3f7;border-radius:14px} #sheetHead .chips span{background:var(--ink);font-weight:400}
-.lv{color:#b3264a;background:#ffe3ea;border-color:#ffb3c4;font-weight:400} .up small .to{color:#0f7a40}
-.seg button.on{background:var(--ink);color:#fff;box-shadow:none}
-.big,.btn.go{border:3px solid var(--ink);border-radius:22px;font-weight:400;box-shadow:0 4px 0 var(--ink)} .big{background:var(--yel);color:var(--ink)} .sheet .big.ghost{background:#fff;color:var(--ink);box-shadow:none}
-.btn.go{background:#1f9d57;border-radius:16px} .btn.go:disabled{background:#d9cbe8;color:var(--ink);box-shadow:none} .btn.go:disabled small{color:var(--ink)}
-.btn.tgt{color:#b3264a;border-color:#b3264a;background:#ffe3ea}
-.screen{background:rgba(67,35,92,.8)} .screen.sheet{background:rgba(67,35,92,.45)}
-.rc,.pc{border-radius:20px;border-width:3px} #revealTitle,#revealTitle.hi{font:400 28px "Bagel";letter-spacing:0;color:var(--yel);text-shadow:0 3px 0 var(--ink)}
-#pickBtn{background:var(--yel);color:var(--ink);border:3px solid var(--ink)}
-#app{background:radial-gradient(ellipse 60px 9px at 12% 27%,#fff8 98%,transparent),radial-gradient(ellipse 46px 8px at 92% 32%,#fff8 98%,transparent),linear-gradient(180deg,#8f7bea 0,#c6a2f0 30%,#ffc4c9 56%,#ffe0bd 100%)}
-#summonBtn{margin-top:0} #floor{height:clamp(176px,26vh,214px);padding-top:10px}
-.tile .lvl{padding:0 7px;font:400 12px "Jua"} .tile .lvl span{font:400 12px "Jua";gap:3px} .tile .lvl .ic{width:11px;height:11px}
-.sb span{width:40px;text-align:center;white-space:normal;font-size:10.5px;color:var(--ink)}
-:root{--stone:#0f7a40} .rl .lvv{color:color-mix(in srgb,var(--c) 55%,#43235c)}
-.big{color:#43235c!important} .big,.btn.go{border-color:#43235c;box-shadow:0 4px 0 #43235c} .slot,.pc,.df{border-color:#43235c}
-#top{padding-top:12px}
-@media (max-height:740px){#stage{margin-bottom:34px} #floor{height:160px;padding-top:6px} #dock{padding-top:11px} #summonBtn .dome{bottom:52%} #summonBtn .box{height:62%;gap:2px} #summonBtn .word{font-size:27px} #summonBtn small{font-size:15px} .ar{width:38px;height:38px} .tile .rk{top:5px;font-size:13px} .tile .nm{top:20px;font-size:10.5px} .tile .lvl{height:23px;bottom:4px} .tile canvas{height:78%} #steps{padding-top:10px}}
-
-#bBounty{left:-2px;top:2px} #bGamble{left:-2px;top:64px} #bExalt{right:-2px;top:2px} #bRelic{right:-2px;top:64px}
-/* 밝은 창 위에서도 등급 글자가 읽히게 */
-.odds span,.tiers span{background:var(--ink);font-weight:400}
-.pity .t b{color:var(--gold)} .mt i{color:color-mix(in srgb,var(--t) 50%,var(--ink))}
-.ex.own{background:#dffaf4;border-color:#1f9d8c} .mt.have{border-color:#1f9d57;border-width:2px}
-.help{color:var(--dim)}
-/* 창과 카드도 전장과 같은 밝은 스티커 모양 */
-.up b{white-space:normal}
-.screen:not(.sheet) .card > h2,.screen:not(.sheet) .card > h1,.screen:not(.sheet) .card > p,.kicker,#pickMsg{color:#fff}
-h1,h2{font:400 32px/1.25 "Bagel";letter-spacing:0;padding:0;text-shadow:0 3px 0 var(--ink)} h1{font-size:40px} h2::after{display:none}
-.kicker{font:400 16px "Jua";letter-spacing:0;padding:0;color:var(--yel)}
-.big.ghost{background:#fff;color:var(--ink)} .big.danger{background:var(--red);color:#fff!important}
-#endScr{background:rgba(67,35,92,.8)}
-.help{border:3px solid var(--ink);border-radius:24px;font-size:15px;color:#5f4378} .stats div{border:3px solid var(--ink);border-radius:18px} .stats b{color:var(--ink)}
-.slot,.df,.pc,.rc{color:var(--ink);border-color:var(--ink);background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--c) 42%,#fff));box-shadow:0 4px 0 var(--ink)}
-.df{box-shadow:none} .df small,.slot small,.rc small{color:#5f4378} .df b,.slot > b,.rc b{color:var(--ink)} .rc small{font-size:11px}
-.slot .win{background:#fff;border:2.500px solid var(--ink);color:color-mix(in srgb,var(--c) 70%,var(--ink))}
-.pc .odd{background:#1f9d57;color:#fff;font-weight:400} .pc.risk .odd{background:#c42650;color:#fff} .pc .art{color:color-mix(in srgb,var(--c) 75%,var(--ink))} .pc .art svg{filter:none}
-.uic{background:color-mix(in srgb,var(--c) 45%,#fff);color:var(--ink);border:2px solid var(--ink)}
-.df.lock{filter:none;opacity:1;background:#e6dbf0}
-.sb.wait{opacity:1;background:#e6dbf0}
-/* 짧은 화면: 양옆 버튼이 적이 도는 길을 덜 가리게 */
-@media (max-height:740px){.sb{width:46px;height:46px} .sb span{font-size:10px} .sb svg{width:17px;height:17px} #bBounty,#bGamble{left:-6px} #bExalt,#bRelic{right:-6px} #bGamble,#bRelic{top:53px}}
-@media (min-width:500px){#stage{margin-bottom:48px}}
+.md{position:absolute;width:82px;left:calc(50% + var(--x)*1px - 41px);top:calc(var(--y)*1px)}
+.md .see{display:block;width:78px;height:78px;margin:0 auto;border-radius:50%;padding:0;overflow:hidden;background:radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--c) 45%,#000),#0a0807 70%);border:2px solid var(--c);position:relative}
+.md canvas{width:66px;height:66px;margin:3px auto 0;display:block}
+.md .rk{position:absolute;left:0;right:0;bottom:15px;text-align:center;font-size:11px;font-weight:600;color:var(--c);text-shadow:0 0 4px #000,0 0 4px #000,0 0 2px #000}
+.md .quick{position:relative;width:82px;height:27px;margin-top:-14px;border-radius:14px;background:#241d19;border:1px solid #57483f;font-size:12px;font-weight:600;color:var(--dim)} .md .quick .ic{width:10px;height:10px}
+.md.can .quick{background:#ffb23e;border-color:#ffb23e;color:#1f0f00} .md .quick:active{filter:brightness(1.2)}
+#summonBtn{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;left:50%;top:122px;width:132px;height:132px;margin-left:-66px;border-radius:50%;display:grid;align-content:center;justify-items:center;gap:3px;color:#fff;font:400 27px/1 "Orbit";-webkit-text-stroke:.7px #fff;
+ background:radial-gradient(circle,#000 0 57%,#fff6df 59%,#ffc04d 63%,#e8650f 72%,rgba(120,35,0,.55) 84%,transparent 98%)}
+#summonBtn small{display:flex;gap:6px;align-items:center;font:600 15px "Plex";-webkit-text-stroke:0} #summonBtn em{font:600 10.5px/1.25 "Plex";background:none;color:#ffcf87;-webkit-text-stroke:0;width:66px;text-align:center;word-break:keep-all;padding:0;margin:0}
+#summonBtn:active{transform:scale(.96)} #summonBtn.off{filter:saturate(.3) brightness(.7)}
+#arms{gap:14px;padding:6px 12px 0} .ar{width:40px;height:40px;border-radius:50%;background:#0a0807;border:1px solid var(--c)} .ar .cd{border-radius:50%} .ar svg{width:20px;height:20px} .ar em{background:#241d19;font-size:10px;font-weight:600} .ar.lock{border:1px dashed #6d615a;color:#8d817a}
+#menu{flex:none;display:grid;grid-template-columns:repeat(8,1fr);padding:6px 6px 8px}
+.ni,.sb{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:grid;justify-items:center;align-content:center;gap:3px;min-height:46px;font:600 11px "Plex";color:var(--ink);white-space:nowrap;letter-spacing:-.03em} .ni svg,.sb svg{width:20px;height:20px;color:var(--dim)} .ni .dot,.sb .dot{top:0;right:calc(50% - 16px)} .dot{width:8px;height:8px;background:var(--red);box-shadow:0 0 0 2px #000}
+.sheet .card{background:#0f0c0a;border:1px solid var(--line2);border-top:2px solid var(--hot);border-bottom:0;border-radius:28px 28px 0 0} #sheetHead b,h1,h2,#revealTitle.hi{font-family:"Orbit";font-weight:400} .big{background:var(--hot);color:#1f0f00;border-radius:27px} .big.ghost{background:none;border:1px solid var(--line2)} .btn{border-radius:22px}
+@media (max-height:740px){#ring{zoom:.8} #arms{padding-top:3px} .ar{width:36px;height:36px} #menu{padding:2px 6px 2px} #waveNum{font-size:28px}}
+.md .rk{left:50%;right:auto;transform:translateX(-50%);bottom:14px;background:rgba(0,0,0,.78);padding:1px 7px 2px;border-radius:8px;text-shadow:none;white-space:nowrap} .md canvas{margin-top:-3px}
+#ring{margin-top:9px}
+#pickBtn{background:var(--hot);color:#1f0f00;border:0}
+#endScr{background:radial-gradient(80% 60% at 50% 40%,rgba(255,130,30,.22),rgba(4,4,6,.92) 70%)}
+.slot,.df,.pc,.rc{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 20%,#15110f),#0b0908);border-width:1px}
+.uic{background:color-mix(in srgb,var(--c) 14%,#0f0c0a)}
+.up canvas,.ex .hd canvas,#sheetHead canvas{background:#0a0807;border-radius:12px}
+.stats b{font-weight:600}
+.sb.wait{background:none} .sb.wait span{color:var(--dim)}
+/* 레벨과 가격이 길어져도 버튼 안에 들어가게 */
+.md .quick{width:max-content;min-width:82px;padding:0 7px;left:50%;transform:translateX(-50%)}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="top">
-    <button id="waveBox" aria-label="난이도 고르기"><em id="diffTxt">보통</em><span id="waveNum">1</span><small id="waveOf">/ 100</small></button>
-    <div id="hpw"><div class="bn"><span id="timerTxt">준비 중</span><span id="clockTxt"></span></div><div id="countBar"><div id="countFill"></div></div></div>
-    <button class="rb" id="speedBtn" aria-label="배속 바꾸기">1×</button>
-    <button class="rb" id="pauseBtn" aria-label="일시정지">II</button>
+    <button class="cb" id="speedBtn" aria-label="배속 바꾸기">1×</button>
+    <div id="mid">
+      <button id="waveBox" aria-label="난이도 고르기"><em id="diffTxt">보통</em><span id="waveNum">1</span><small id="waveOf">/ 100</small></button>
+      <div id="hpw"><div class="bn"><span id="timerTxt">준비 중</span><span id="clockTxt"></span></div><div id="countBar"><div id="countFill"></div></div></div>
+    </div>
+    <button class="cb" id="pauseBtn" aria-label="일시정지">II</button>
   </div>
-  <div id="steps"></div>
   <div id="stage">
     <button class="qb" id="pickBtn" hidden></button>
     <div id="tilt"><canvas id="cv"></canvas></div>
-    <button class="sb" id="bBounty"></button><button class="sb" id="bGamble"></button><button class="sb" id="bExalt"></button><button class="sb" id="bRelic"></button>
   </div>
   <div id="res"><div class="cur" id="goldTxt"><i class="ic g"></i>0</div><div class="cur" id="gemTxt"><i class="ic m"></i>0</div><div id="powTxt"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg><span>전투력</span>0</div></div>
   <div id="arms"></div>
-  <div id="floor">
+  <div id="ring">
+    <svg class="orb" viewBox="0 0 390 262" fill="none"><g stroke="#ff9a3a"><ellipse cx="195" cy="188" rx="150" ry="146" stroke-opacity=".5"/><ellipse cx="195" cy="188" rx="104" ry="100" stroke-opacity=".22"/><ellipse cx="195" cy="188" rx="186" ry="182" stroke-opacity=".14"/></g></svg>
     <div id="deck"></div>
-    <button id="summonBtn"><span class="dome"></span><span class="box"><span class="word">뽑기</span><small><i class="ic m"></i>10</small><em id="pityTxt"></em></span></button>
+    <button id="summonBtn">뽑기<small><i class="ic m"></i>10</small><em id="pityTxt"></em></button>
   </div>
-  <div id="dock">
+  <div id="menu">
     <button class="ni" id="nUp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 11 6-6 6 6M6 18l6-6 6 6"/></svg>강화</button>
     <button class="ni" id="nRes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></svg>연구</button>
-    <button class="ni" id="n10"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 9l8 12 8-12zM4 9h16"/></svg>10회 뽑기</button>
+    <button class="ni" id="n10"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 9l8 12 8-12zM4 9h16"/></svg>10회</button>
+    <button class="sb" id="bGamble"></button>
+    <button class="sb" id="bExalt"></button>
+    <button class="sb" id="bRelic"></button>
+    <button class="sb" id="bBounty"></button>
     <button class="ni" id="nCodex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7"/></svg>도감</button>
   </div>
 </div>
@@ -517,7 +474,7 @@ h1,h2{font:400 32px/1.25 "Bagel";letter-spacing:0;padding:0;text-shadow:0 3px 0 
       <ul>
         <li>웨이브의 적을 모두 잡으면 다음 웨이브로 올라가요.</li>
         <li>제한 시간 안에 다 못 잡으면 <b>한 단계 내려가서</b> 골드를 모은 뒤 다시 도전해요.</li>
-        <li><b>강화</b>: 골드로 포탑 종류별 공격력(단계마다 1.15배)과 공격 속도를 올려요. 메인 화면 포탑 칸의 <b>초록 가격 버튼</b>을 누르면 공격력이 바로 올라가요.</li>
+        <li><b>강화</b>: 골드로 포탑 종류별 공격력(단계마다 1.15배)과 공격 속도를 올려요. 메인 화면 포탑 아래 <b>주황색 가격 버튼</b>을 누르면 공격력이 바로 올라가요.</li>
         <li><b>뽑기</b>: 보석으로 새 포탑을 뽑아요. 같은 종류·같은 등급 두 개는 <b>자동으로</b> 한 등급 위 포탑이 돼요.</li>
         <li><b>연구</b>: 골드 획득, 보석 획득, 높은 등급이 뽑힐 확률을 늘려요.</li>
         <li><b>현상금</b>: 보스와 보스 사이(1~9, 11~19, …)마다 현상금 몬스터가 한 마리씩 계속 돌아다녀요. 웨이브가 바뀌어도 깎인 체력은 그대로예요. 다음 보스가 나오기 전에 잡으면 행운석과 유물을 줘요.</li>
@@ -525,8 +482,8 @@ h1,h2{font:400 32px/1.25 "Bagel";letter-spacing:0;padding:0;text-shadow:0 3px 0 
         <li><b>초월</b>: 신화 둘과 전설 하나를 모으면 초월 포탑이 돼요. 목표로 정하면 그 재료는 자동으로 합쳐지지 않아요.</li>
         <li><b>보상 카드</b>: 보스를 처음 잡으면 카드 3장 중 하나를 골라요. 다시 잡을 때는 가끔 나와요.</li>
         <li><b>유물</b>: 보스와 현상금에서 나와요. 같은 유물이 또 나오면 레벨이 올라요.</li>
-        <li><b>난이도</b>: 왼쪽 위 웨이브 숫자를 누르면 골라요. 100웨이브를 깨면 다음 난이도가 열리고, <b>유물·행운석·궁극 무기</b>는 어디서나 함께 써요. 원래 하던 난이도의 진행도 그대로 남아요.</li>
-        <li><b>배속</b>: 화면 오른쪽 위 둥근 버튼을 누를 때마다 1배, 2배, 3배로 바뀌어요.</li>
+        <li><b>난이도</b>: 맨 위 웨이브 숫자를 누르면 골라요. 100웨이브를 깨면 다음 난이도가 열리고, <b>유물·행운석·궁극 무기</b>는 어디서나 함께 써요. 원래 하던 난이도의 진행도 그대로 남아요.</li>
+        <li><b>배속</b>: 화면 왼쪽 위 둥근 버튼을 누를 때마다 1배, 2배, 3배로 바뀌어요.</li>
         <li><b>궁극 무기</b>: 전장 아래 다섯 칸이에요. 보석으로 열면 충전될 때마다 저절로 터져요. 전투력이 오르면 무기도 함께 세져요.</li>
         <li>10웨이브마다 보스가 나와요. 처음 잡으면 보석을 많이 줘요. <b>첫 보스</b>를 잡으면 전설 포탑을 선물로 줘요.</li>
         <li>보스마다 <b>다른 기술</b>을 써요. 고리가 줄어들면 곧 기술이 나온다는 뜻이에요.</li>
@@ -627,7 +584,7 @@ function toast(msg, ms) {
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms || 1800);
 }
 
-const TILT = 38 * Math.PI / 180, PERSP = 800;   // 전장을 눕힌 각도 (CSS와 같게)
+const TILT = 26 * Math.PI / 180, PERSP = 800;   // 전장을 눕힌 각도 (CSS와 같게)
 function layout() {
   const st = $('stage'), tl = $('tilt');
   DPR = Math.min(window.devicePixelRatio || 1, 3);
@@ -653,16 +610,31 @@ function layout() {
 const mix = (a, b, k) => a + (b - a) * k;
 const TAU = Math.PI * 2;
 
+function drawGate(g, x, y, cs) {
+  g.save();
+  g.fillStyle = '#050304'; g.beginPath(); g.arc(x, y, cs * 0.36, 0, TAU); g.fill();
+  g.globalCompositeOperation = 'lighter';
+  const rg = g.createRadialGradient(x, y, cs * 0.12, x, y, cs * 0.55);
+  rg.addColorStop(0, 'rgba(255,90,60,0)'); rg.addColorStop(0.55, 'rgba(255,90,60,.55)'); rg.addColorStop(0.7, 'rgba(255,150,90,.25)'); rg.addColorStop(1, 'rgba(255,60,40,0)');
+  g.fillStyle = rg; g.beginPath(); g.arc(x, y, cs * 0.55, 0, TAU); g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(255,190,150,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, cs * 0.31, 0, TAU); g.stroke();
+}
 function buildBg() {
-  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.scale(DPR, DPR);
-  const W = CS * N, C = CS, ink = '#43235c'; g.fillStyle = '#ffe9bf'; g.fillRect(0, 0, W, W);
-  let sd = 21; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 46; i++) { const [px, py] = pathPos(rnd() * LOOP), q = C * (.04 + rnd() * .07); g.fillStyle = 'rgba(217,143,90,.3)'; g.beginPath(); g.arc(px * C + (rnd() - .5) * C * .8, py * C + (rnd() - .5) * C * .8, q, 0, TAU); g.fill(); }
-  g.strokeStyle = '#ffffff'; g.lineWidth = C * .1; g.setLineDash([C * .22, C * .2]); g.lineCap = 'round'; rrect(g, C / 2, C / 2, W - C, W - C, C * .3); g.stroke(); g.setLineDash([]);
-  // 민트색 잔디 판
-  rrect(g, C * 1, C * 1.08, W - 2 * C, W - 2 * C, C * .45); g.fillStyle = '#2f9a83'; g.fill(); rrect(g, C, C, W - 2 * C, W - 2 * C, C * .45); g.fillStyle = '#7fe0bd'; g.fill(); g.strokeStyle = ink; g.lineWidth = 2.5; g.stroke();
-  for (let r = 1; r <= 6; r++) for (let q = 1; q <= 6; q++) { const x = (q + .5) * C, y = (r + .5) * C; g.fillStyle = '#4fbd9b'; g.beginPath(); g.arc(x, y + C * .04, C * .37, 0, TAU); g.fill(); g.fillStyle = (q + r) % 2 ? '#a5f0d4' : '#c0f7e1'; g.beginPath(); g.arc(x, y, C * .35, 0, TAU); g.fill(); }
-  g.fillStyle = ink; g.beginPath(); g.arc(C / 2, C / 2, C * .42, 0, TAU); g.fill(); g.strokeStyle = '#ff4f74'; g.lineWidth = C * .1; g.beginPath(); g.arc(C / 2, C / 2, C * .33, 0, TAU); g.stroke(); return c;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.scale(DPR, DPR); const W = CS * N, C = CS, M = W / 2;
+  let sd = 33; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; g.fillStyle = '#050303'; g.fillRect(0, 0, W, W);
+  for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(255,238,220,${.1 + rnd() * .6})`; g.beginPath(); g.arc(rnd() * W, rnd() * W, .3 + rnd() * .7, 0, TAU); g.fill(); }
+  // 강착 원반: 수많은 얇은 호. 안쪽일수록 희고 뜨겁게, 왼쪽이 더 밝게
+  g.save(); g.translate(M, M); g.rotate(-.35); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 520; i++) { const q = Math.pow(rnd(), 1.5), r = (1.28 + q * 1.75) * C, a = rnd() * TAU, L = .3 + rnd() * 1.1, lit = .35 + .65 * Math.pow((1 - Math.cos(a + L / 2)) / 2, 1.3), al = (1 - q) * .3 * lit + .015;
+    g.strokeStyle = q < .12 ? `rgba(255,236,200,${al * 1.3})` : q < .45 ? `rgba(255,160,60,${al})` : `rgba(205,70,22,${al})`; g.lineWidth = .6 + rnd() * 2.4; g.beginPath(); g.ellipse(0, 0, r, r * .8, 0, a, a + L); g.stroke(); }
+  g.restore(); g.fillStyle = '#000'; g.beginPath(); g.ellipse(M, M, C * 1.17, C * 1.08, -.35, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,240,210,.85)'; g.lineWidth = 1.5; g.stroke();
+  // 궤도: 어두운 띠와 가는 먼지 고리
+  g.fillStyle = 'rgba(14,10,8,.93)'; rrect(g, C, C, W - 2 * C, W - 2 * C, C * .5); g.rect(0, 0, W, W); g.fill('evenodd');
+  for (let i = 0; i < 7; i++) { const o = C * (.2 + i * .1); g.strokeStyle = `rgba(255,${150 + i * 6},${70 + i * 8},${i === 3 ? .5 : .13})`; g.lineWidth = i === 3 ? 1.6 : .8; rrect(g, o, o, W - 2 * o, W - 2 * o, C * .7 - i * 2); g.stroke(); }
+  g.strokeStyle = 'rgba(255,190,110,.6)'; g.lineWidth = 1.2; rrect(g, C, C, W - 2 * C, W - 2 * C, C * .5); g.stroke(); g.strokeStyle = 'rgba(255,190,110,.3)'; rrect(g, 1, 1, W - 2, W - 2, C * .75); g.stroke();
+  for (let r = 1; r <= 6; r++) for (let q = 1; q <= 6; q++) { g.fillStyle = 'rgba(0,0,0,.36)'; g.strokeStyle = 'rgba(255,222,185,.3)'; g.lineWidth = .9; g.beginPath(); g.arc((q + .5) * C, (r + .5) * C, C * .34, 0, TAU); g.fill(); g.stroke(); }
+  drawGate(g, C / 2, C / 2, C); return c;
 }
 function rrect(g, x, y, w, h, r) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
@@ -698,9 +670,7 @@ function glowDot(g, x, y, r, col) {
   const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter';
   g.drawImage(c, x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = op;
 }
-function drawTurretBase(g, type, tier, cs) {
-  g.fillStyle = '#43235c'; g.beginPath(); g.arc(0, cs * .04, cs * .42, 0, TAU); g.fill(); g.fillStyle = TIERS[tier].col; g.beginPath(); g.arc(0, 0, cs * .39, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, cs * .28, 0, TAU); g.fill();
-}
+function drawTurretBase(g, type, tier, cs){ g.fillStyle = '#0b0807'; g.beginPath(); g.arc(0, 0, cs * .4, 0, TAU); g.fill(); g.strokeStyle = TIERS[tier].col; g.lineWidth = cs * .05; g.stroke(); g.globalAlpha = .35; g.lineWidth = cs * .02; g.beginPath(); g.arc(0, 0, cs * .31, 0, TAU); g.stroke(); g.globalAlpha = 1; }
 function drawTurretHead(g, type, tier, cs) {
   const col = TIERS[tier].col, A = armorCols(tier), lw = Math.max(0.8, cs * 0.014), u = cs;
   const id = TYPES[type].id;
@@ -817,7 +787,7 @@ function silhouette(key, side, draw) {   // 그림자용: 모양만 검게 번�
 function unitSprites(type, tier) {
   const k = type + '-' + tier;
   return {
-    base: sprite('ub' + k, 1, (g, cs) => { drawTurretBase(g, type, tier, cs); }),
+    base: sprite('ub' + k, 1, (g, cs) => drawTurretBase(g, type, tier, cs)),
     head: sprite('uh' + k, 1.4, (g, cs) => { g.scale(HS, HS); drawTurretHead(g, type, tier, cs); }),
     shadow: silhouette('us' + k, 1.4, (g, cs) => { g.scale(HS, HS); drawTurretHead(g, type, tier, cs); }),
   };
@@ -1715,7 +1685,6 @@ function refresh() {
     $('powTxt').lastChild.textContent = fmt(power());
     $('speedBtn').textContent = speed + '×'; $('speedBtn').classList.toggle('on', speed > 1);
     $('pityTxt').textContent = `전설 확정 ${IDLE.PITY - S.pity}회`;
-    steps();
   }
   updateArms(); updateSide();
   const open = !$('sheetScr').hidden;
@@ -1724,28 +1693,16 @@ function refresh() {
   if (dirty || now - lastPanel > 250) { if (open) updatePanel(); updateDeck(); badges(); dirty = false; lastPanel = now; }
 }
 let lastPanel = 0;
-// 100웨이브 여정: 10칸, 마지막 칸은 최종 보스
-function steps() {
-  const box = $('steps'), F = IDLE.FINAL_WAVE;
-  if (!box.children.length) for (let k = 0; k < 10; k++) box.appendChild(el('i', k === 9 ? 'f' : '', '<b></b>'));
-  const reached = S.ended ? F : Math.min(F, S.best - 1);
-  [...box.children].forEach((c, k) => { c.firstChild.style.width = Math.max(0, Math.min(1, (reached - k * 10) / 10)) * 100 + '%'; });
-}
-// 포탑 카드 4장
 // 강화 버튼을 메인 화면에서 바로 누르기 (한 번에 올리는 단계 수는 강화 창의 선택을 따름)
-function quickUp(i) { if (buyMany(i, 'atk')) { sfx('draw'); dirty = true; } else toast('골드가 모자라요'); }
+function quickUp(i) { unlockAudio(); if (buyMany(i, 'atk')) { sfx('draw'); dirty = true; } else toast('골드가 모자라요'); }
+// 뽑기 버튼 둘레를 도는 포탑 4개의 자리 [가운데에서 x, 위에서 y]
+const MPOS = [[-143, 126], [-62, 4], [62, 4], [143, 126]];
 function updateDeck() {
   const d = $('deck');
-  if (!d.children.length) TYPES.forEach((T, i) => { const c = el('button', 'tile'); c.style.gridColumn = i % 2 ? 3 : 1; c.style.gridRow = i < 2 ? 1 : 2; c.onclick = ev => { unlockAudio(); if (ev.target.closest('.lvl')) quickUp(i); else openSheet('type' + i); }; d.appendChild(c); });
-  TYPES.forEach((T, i) => {
-    const c = d.children[i], [b, n] = bestOf(i), a = S.ups[i].atk, cost = IDLE.upCost('atk', a), can = S.gold >= cost, k = [b, n, a, can].join();
-    if (c._k === k) return; c._k = k; c.className = 'tile' + (can ? ' can' : ''); c.style.setProperty('--c', b >= 0 ? TIERS[b].col : '#cbbcd8');
-    c.innerHTML = `<span class="rk">${b >= 0 ? TIERS[b].name : '없음'}</span><span class="nm">${unitName(i, b).replace('플라즈마 ', '')}</span><span class="lvl">Lv.${a}<span>${GI}${fmt(cost)}</span></span>`; c.prepend(headCanvas(i, Math.max(0, b)));
-  });
+  if (!d.children.length) TYPES.forEach((T, i) => { const c = el('div', 'md', '<button class="see"></button><button class="quick"></button>'); c.style.setProperty('--x', MPOS[i][0]); c.style.setProperty('--y', MPOS[i][1]); c.firstChild.onclick = () => { unlockAudio(); openSheet('type' + i); }; c.lastChild.onclick = () => quickUp(i); c.firstChild.setAttribute('aria-label', T.name); d.appendChild(c); });
+  TYPES.forEach((T, i) => { const c = d.children[i], [b, n] = bestOf(i), a = S.ups[i].atk, cost = IDLE.upCost('atk', a), can = S.gold >= cost, k = [b, n, a, can].join(); if (c._k === k) return; c._k = k;
+    c.className = 'md' + (can ? ' can' : ''); c.style.setProperty('--c', b >= 0 ? TIERS[b].col : '#7c736d'); c.firstChild.innerHTML = ''; c.firstChild.append(headCanvas(i, Math.max(0, b)), el('span', 'rk', b >= 0 ? TIERS[b].name : '없음')); c.lastChild.innerHTML = `Lv.${a}${GI}${fmt(cost)}`; });
 }
-// 뽑기 기계 안의 캡슐: 실제 등급 색 [가로%, 세로%, 등급]
-const CAPS = [[4,62,0],[33,70,1],[62,64,2],[88,68,0],[14,40,1],[46,45,3],[76,42,1],[28,20,0],[62,20,4]];
-$('summonBtn').querySelector('.dome').innerHTML = CAPS.map(([x, y, t]) => `<i style="left:${x - 1}%;top:${y}%;--k:${TIERS[t].col};transform:rotate(${x * 7}deg)"></i>`).join('');
 // 궁극 무기 칸: 충전이 시계 방향으로 차오르고, 누르면 무기 창이 열려요
 const ULT_COL = { bolt: '#7fd4ff', hole: '#a98bff', strike: '#ff7a4a', chrono: '#6fb0ff', gold: '#ffd24a' };
 const ULT_SVG = {
@@ -1913,7 +1870,7 @@ buyN = { '1': 1, '10': 10, '0': 0 }[lsGet('nebula-idle-buy')] ?? 1;
 $('soundBtn').textContent = '소리: ' + (soundOn ? '켜짐' : '꺼짐');
 S = IDLE.loadSave(lsGet(SAVE_KEY));
 speed = { '2': 2, '3': 3 }[lsGet('nebula-idle-speed')] || 1;
-updateDeck(); updateArms(); steps();
+updateDeck(); updateArms();
 layout();
 // 카드나 창 크기가 바뀌면 전장 크기를 다시 맞춰요
 if (window.ResizeObserver) { let lastH = 0, raf = 0; new ResizeObserver(() => { const h = $('stage').clientHeight; if (Math.abs(h - lastH) < 2) return; lastH = h; cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); }).observe($('stage')); }
