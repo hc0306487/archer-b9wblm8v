@@ -985,8 +985,10 @@ function drawEnemy(g, e, x, y, t) {
       g.beginPath(); g.arc(x, y, r * 1.45, 0, TAU); g.stroke();
       const txt = `${fmt(Math.max(0, Math.ceil(e.hp)))} / ${fmt(e.max)}`;
       const fs = Math.max(12, CS * 0.34), up = by - 3 - fs > 0;   // 위가 모자라면(맨 윗줄) 적 아래에 표시
-      const tx = Math.min(Math.max(x, CS * 0.9), CS * N - CS * 0.9), ty = up ? by - 3 : y + r * 1.5 + 4;
-      g.font = `800 ${fs}px ${FONT()}`; g.textAlign = 'center'; g.textBaseline = up ? 'bottom' : 'top';
+      g.font = `800 ${fs}px ${FONT()}`;
+      const half = g.measureText(txt).width / 2 + 5;   // 양쪽 끝에서 숫자가 잘리지 않게
+      const tx = Math.min(Math.max(x, half), CS * N - half), ty = up ? by - 3 : y + r * 1.5 + 4;
+      g.textAlign = 'center'; g.textBaseline = up ? 'bottom' : 'top';
       g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(txt, tx, ty);
       g.fillStyle = '#fff'; g.fillText(txt, tx, ty);
     }
