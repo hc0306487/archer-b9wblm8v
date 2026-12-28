@@ -67,11 +67,13 @@ const BOSSES = [
 function bossInfo(w) { return BOSSES[(Math.floor(w / 10) - 1 + BOSSES.length) % BOSSES.length]; }
 
 // 난이도: 앞 난이도의 100웨이브를 깨면 다음이 열려요. hp = 적 체력, gap = 보스 기술 사이 쉬는 시간, box = 유물 상자 배수
+// grow = growTo웨이브까지 웨이브마다 체력에 더 곱하는 값(없으면 1), awake = 보스를 처음 잡을 때마다 각성석을 줌
 const DIFFS = [
   { name: '보통', col: '#7fd4ff', hp: 1, gap: 1, box: 1 },
   { name: '어려움', col: '#ffd36b', hp: 4, gap: 1, box: 2 },
   { name: '악몽', col: '#ff8a5c', hp: 18, gap: 0.85, box: 3 },
   { name: '심연', col: '#c78bff', hp: 60, gap: 0.7, box: 4 },
+  { name: '특이점', col: '#ff5a3c', hp: 150, grow: 1.066, growTo: 60, gap: 0.55, box: 5, awake: true },
 ];
 
 // 유물: 난이도를 바꿔도 남아요. 같은 유물이 또 나오면 레벨이 올라가요
@@ -89,6 +91,18 @@ const RELIC_MAX = 50;
 const RI = {}; RELICS.forEach((r, i) => { RI[r.id] = i; });
 function relic(S, id) { const i = RI[id]; return S.relics[i] * RELICS[i].per / 100; }   // 0.05 = 5%
 
+// 포탑 각성: 각성석으로 포탑 종류를 깨워요. 단계마다 포탑이 직접 주는 피해가 AWAKE_MUL배, 1단계에서 새 능력.
+// 궁극 무기 피해는 각성 전 전투력으로 계산해서, 후반에 포탑이 다시 주역이 돼요
+const AWAKE_MAX = 3;
+let AWAKE_MUL = 2;
+const AWAKES = [
+  { name: '쌍열 사격', desc: '쏠 때마다 다른 적에게 한 발 더 쏴요. 적이 하나뿐이면 같은 적을 쏴요' },
+  { name: '여진', desc: '폭발한 자리가 잠시 뒤 한 번 더 터져요' },
+  { name: '균열 냉기', desc: '맞은 적은 2초 동안 모든 피해를 25% 더 받아요' },
+  { name: '처형탄', desc: '체력이 절반 아래인 적에게 피해가 1.6배예요' },
+];
+const TWIN = 0.5, AFTER = 0.5, AFTER_T = 0.6, CRACK = 0.25, CRACK_T = 2, EXEC = 1.6;
+
 let rng = Math.random;
 
 // ================= 상태 =================
@@ -100,6 +114,7 @@ function newState() {
     ups: TYPES.map(() => ({ atk: 0, spd: 0 })),
     res: { gold: 0, gem: 0, luck: 0 },
     bossFirst: {}, kills: 0, nextId: 1, events: [], pity: 0, ended: false, playT: 0,
+    cores: 0, awake: TYPES.map(() => 0),                  // 각성석, 포탑 종류마다 각성 단계
     goal: -1, picks: [], pickCd: 0, hunt: {},             // 초월 목표, 고르지 않은 보상 카드
     diff: 0, open: 0, runs: {},                           // 지금 난이도, 열린 난이도, 멈춰 둔 다른 난이도의 진행
     relics: RELICS.map(() => 0), stones: 0, luckFail: GAMBLES.map(() => 0),   // 난이도와 상관없이 함께 쓰는 것
@@ -122,6 +137,7 @@ function pathPos(s) {
 
 // ================= 적 =================
 function baseHp(w) { return 10 * (1 + 0.35 * (w - 1)) * Math.pow(HP_GROWTH, w - 1); }
+function diffHp(S, w) { const D = DIFFS[S.diff]; return D.hp * Math.pow(D.grow || 1, Math.min(w, D.growTo || Infinity) - 1); }
 function isBoss(w) { return w % 10 === 0; }
 function waveKind(w) {
   if (isBoss(w)) return 'boss';
@@ -135,7 +151,7 @@ function killGold(S, w) { return Math.ceil(2 * Math.pow(GOLD_GROWTH, w - 1)) * (
 function spawnEnemy(S, kind, at) {
   const k = KIND[kind], w = S.wave, boss = kind === 'boss';
   const fin = boss && w === FINAL_WAVE, info = boss ? bossInfo(w) : null;
-  const hp = baseHp(w) * DIFFS[S.diff].hp * k.hp * (boss ? (1 + w / 90) * info.hp : 1) * (fin ? 1.6 : 1);
+  const hp = baseHp(w) * diffHp(S, w) * k.hp * (boss ? (1 + w / 90) * info.hp : 1) * (fin ? 1.6 : 1);
   const e = { id: S.nextId++, kind, s: at || 0, hp, max: hp, spd: fin ? k.spd * 0.8 : k.spd, r: fin ? k.r * 1.25 : k.r,
     armor: k.armor, slowT: 0, slowF: 0, boss, final: fin, hit: 0 };
   if (k.guard) e.guard = k.guard;
@@ -191,7 +207,8 @@ function unitStats(S, u) {
   let dmg = T.dmg * DMG_MUL[u.tier] * Math.pow(ATK_MUL, up.atk) * (1 + relic(S, 'atk'));
   if (u.tier === EXALT) dmg *= (1 + STAR_UP * (u.star || 0)) * (1 + relic(S, 'exalt'));
   const cd = T.cd * Math.pow(0.95, u.tier) * Math.pow(0.97, up.spd) / (1 + relic(S, 'spd'));
-  return { dmg, cd, range: rangeOf(u.type, u.tier), dps: dmg / cd };
+  const aw = Math.pow(AWAKE_MUL, S.awake[u.type]);
+  return { dmg: dmg * aw, cd, range: rangeOf(u.type, u.tier), dps: dmg * aw / cd, base: dmg / cd };   // base = 각성 전 초당 피해
 }
 // 사거리는 종류와 등급으로만 정해져요. 어디로 옮겨도 그대로예요
 function rangeOf(type, tier) { return TYPES[type].range + 0.15 * tier; }
@@ -244,6 +261,7 @@ function damage(S, e, amt, ignoreArmor) {
     if (guarded(S, e)) amt *= 0.5;
   }
   if (e.boss || e.kind === 'bounty') amt *= 1 + relic(S, 'boss');
+  if (e.crackT > 0) amt *= 1 + CRACK;
   const d = ignoreArmor ? amt : amt * (1 - e.armor);   // 장갑: 피해를 비율로 줄임 (레일건은 무시)
   e.hp -= d; e.hit = 0.08;
   if (e.hp <= 0) kill(S, e);
@@ -316,6 +334,7 @@ function bossReward(S, w) {
     S.bossFirst[w] = true;
     const g = 15 + w;
     S.gems += g; ev(S, { t: 'bossFirst', wave: w, gems: g, stones: 3 });
+    const cn = coresOf(S, w); if (cn) { S.cores += cn; ev(S, { t: 'core', n: cn }); }
     openBoxes(S, DIFFS[S.diff].box);
     // 첫 보스 선물: 전설 포탑 하나 (자리가 없으면 보석 대신)
     if (w === 10) {
@@ -373,24 +392,25 @@ function unitFire(S, u, st, atBounty) {
   const ux = u.c + 0.5 + (u.dx || 0), uy = u.r + 0.5 + (u.dx || 0);   // dx: 겹친 포탑을 비껴 그린 만큼 (화면이 정함)
   u.ang = Math.atan2(ey - uy, ex - ux);
   u.flash = 0.08;
-  const T = TYPES[u.type], col = TIERS[u.tier].col;
+  const T = TYPES[u.type], col = TIERS[u.tier].col, aw = S.awake[u.type] > 0;
+  if (aw && T.id === 'pulse') { const [o] = list[1] || list[0]; S.shots.push({ kind: 'bullet', x: ux, y: uy, tgt: o, spd: 12, dmg: st.dmg * TWIN, col }); }
   if (u.tier === EXALT) { exaltFire(S, u, st, list, T.id, col); return true; }
   switch (T.id) {
     case 'pulse':
       S.shots.push({ kind: 'bullet', x: ux, y: uy, tgt: e, spd: 12, dmg: st.dmg, col });
       ev(S, { t: 'sfx', k: 'pulse' }); break;
     case 'mortar':
-      S.shots.push({ kind: 'shell', x: ux, y: uy, sx: ux, sy: uy, tx: ex, ty: ey, t: 0, dur: 0.45, dmg: st.dmg, splash: T.splash + 0.05 * u.tier, col });
+      S.shots.push({ kind: 'shell', x: ux, y: uy, sx: ux, sy: uy, tx: ex, ty: ey, t: 0, dur: 0.45, dmg: st.dmg, splash: T.splash + 0.05 * u.tier, col, after: aw });
       ev(S, { t: 'sfx', k: 'mortar' }); break;
     case 'cryo': {
-      damage(S, e, st.dmg);
+      damage(S, e, st.dmg); if (aw) e.crackT = CRACK_T;
       const f = Math.min(0.3 + 0.05 * u.tier, 0.6);
       if (f >= e.slowF || e.slowT < 0.3) { e.slowF = e.boss ? f * 0.5 : f; e.slowT = 1.6; }
       ev(S, { t: 'beam', x1: ux, y1: uy, x2: ex, y2: ey, col: '#8fe9ff', w: 0.07 + 0.015 * u.tier, life: 0.12 });
       ev(S, { t: 'sfx', k: 'cryo' }); break;
     }
     case 'rail':
-      damage(S, e, st.dmg, true);
+      damage(S, e, execDmg(S, e, st.dmg), true);
       ev(S, { t: 'beam', x1: ux, y1: uy, x2: ex, y2: ey, col, w: 0.06 + 0.02 * u.tier, life: 0.25, core: true });
       ev(S, { t: 'sfx', k: 'rail' }); break;
     case 'arc': {
@@ -416,16 +436,18 @@ function unitFire(S, u, st, atBounty) {
   return true;
 }
 
+function execDmg(S, e, d) { return S.awake[3] > 0 && e.hp < e.max / 2 ? d * EXEC : d; }   // 레일건 각성
+
 // 초월 포탑의 전용 공격
 function exaltFire(S, u, st, list, id, col) {
   const ux = u.c + 0.5 + (u.dx || 0), uy = u.r + 0.5 + (u.dx || 0), [e, , ex, ey] = list[0];
   if (id === 'pulse') {          // 폭풍 개틀링: 적 셋을 한꺼번에
     for (const [o] of list.slice(0, 3)) S.shots.push({ kind: 'bullet', x: ux, y: uy, tgt: o, spd: 14, dmg: st.dmg, col });
   } else if (id === 'mortar') {  // 초신성 박격포: 아주 넓게 터짐
-    S.shots.push({ kind: 'shell', x: ux, y: uy, sx: ux, sy: uy, tx: ex, ty: ey, t: 0, dur: 0.45, dmg: st.dmg, splash: 2.2, col, nova: true });
+    S.shots.push({ kind: 'shell', x: ux, y: uy, sx: ux, sy: uy, tx: ex, ty: ey, t: 0, dur: 0.45, dmg: st.dmg, splash: 2.2, col, nova: true, after: S.awake[1] > 0 });
   } else if (id === 'cryo') {    // 절대 영도: 사거리 안의 모든 적을 때리고 얼림
     for (const [o, , x, y] of list) {
-      damage(S, o, st.dmg);
+      damage(S, o, st.dmg); if (S.awake[2] > 0) o.crackT = CRACK_T;
       const f = o.boss ? 0.35 : 0.7;
       if (f >= o.slowF || o.slowT < 0.3) { o.slowF = f; o.slowT = 1.6; }
       ev(S, { t: 'beam', x1: ux, y1: uy, x2: x, y2: y, col: '#8fe9ff', w: 0.08, life: 0.12 });
@@ -435,7 +457,7 @@ function exaltFire(S, u, st, list, id, col) {
     for (const o of S.enemies.slice()) {
       if (o.hp <= 0) continue;
       const [x, y] = pathPos(o.s), px = x - ux, py = y - uy;
-      if (o === e || (px * dx + py * dy > 0 && Math.abs(px * dy - py * dx) < 0.5)) damage(S, o, st.dmg, true);
+      if (o === e || (px * dx + py * dy > 0 && Math.abs(px * dy - py * dx) < 0.5)) damage(S, o, execDmg(S, o, st.dmg), true);
     }
     ev(S, { t: 'beam', x1: ux, y1: uy, x2: ux + dx * 9, y2: uy + dy * 9, col, w: 0.2, life: 0.3, core: true });
   }
@@ -537,6 +559,17 @@ function addStar(S, i) {
   return true;
 }
 
+// ================= 포탑 각성 =================
+// 보스마다 주는 각성석: 10~60웨이브 1개, 70~90웨이브 2개. 모두 12개라 네 종류를 끝까지 깨울 수 있어요
+function coresOf(S, w) { return !DIFFS[S.diff].awake || !isBoss(w) || w >= FINAL_WAVE ? 0 : w >= 70 ? 2 : 1; }
+function canAwaken(S, i) { return S.cores > 0 && S.awake[i] < AWAKE_MAX; }
+function awaken(S, i) {
+  if (!canAwaken(S, i)) return false;
+  S.cores--; S.awake[i]++;
+  ev(S, { t: 'awake', i, lv: S.awake[i] });
+  return true;
+}
+
 // ================= 유물 상자 =================
 const FINAL_BOX = 5;
 function openBoxes(S, n) {
@@ -595,7 +628,7 @@ function syncBounty(S) {
   if (h === DONE || h === LOST) return;
   const e = spawnEnemy(S, 'bounty', 0);
   e.name = '현상금 몬스터'; e.sec = sec;
-  e.max = baseHp(sec * 10 + 5) * DIFFS[S.diff].hp * BOUNTY_HP; e.hp = e.max * (h || 1);
+  e.max = baseHp(sec * 10 + 5) * diffHp(S, sec * 10 + 5) * BOUNTY_HP; e.hp = e.max * (h || 1);
   if (h == null) { S.hunt[sec] = 1; ev(S, { t: 'bounty', sec }); }
 }
 function bountyWon(S, e) {
@@ -629,6 +662,13 @@ function pickCard(S, i) {
   return out;
 }
 
+function blast(S, b) {
+  for (const e of S.enemies.slice()) {   // 맞아서 새로 갈라진 조각은 이번 폭발에 안 맞게
+    if (e.hp <= 0) continue;
+    const [x, y] = pathPos(e.s);
+    if (Math.hypot(x - b.tx, y - b.ty) <= b.splash) damage(S, e, b.dmg);
+  }
+}
 function step(S, dt) {
   if (!(dt > 0)) return;
   if (dt > MAX_DT) dt = MAX_DT;
@@ -659,6 +699,7 @@ function step(S, dt) {
     if (e.boss) stepBoss(S, e, dt); else if (e.kind === 'heal') stepHealer(S, e, dt);
     e.s += sp * dt;
     if (e.hit > 0) e.hit -= dt;
+    if (e.crackT > 0) e.crackT -= dt;
   }
   stepUlts(S, dt);
   // 포탑 공격
@@ -687,13 +728,13 @@ function step(S, dt) {
       b.x = b.sx + (b.tx - b.sx) * k; b.y = b.sy + (b.ty - b.sy) * k;
       if (k >= 1) {
         b.dead = true;
-        for (const e of S.enemies.slice()) {   // 맞아서 새로 갈라진 조각은 이번 폭발에 안 맞게
-          if (e.hp <= 0) continue;
-          const [x, y] = pathPos(e.s);
-          if (Math.hypot(x - b.tx, y - b.ty) <= b.splash) damage(S, e, b.dmg);
-        }
+        blast(S, b);
+        if (b.after) S.shots.push({ kind: 'after', x: b.tx, y: b.ty, tx: b.tx, ty: b.ty, t: 0, dmg: b.dmg * AFTER, splash: b.splash, col: b.col });
         ev(S, { t: 'ring', x: b.tx, y: b.ty, col: b.nova ? b.col : '#ff9b4a', life: b.nova ? 0.45 : 0.3, rad: b.splash, fill: true });
       }
+    } else if (b.kind === 'after') {   // 박격포 각성: 폭발한 자리가 한 번 더 터짐
+      b.t += dt;
+      if (b.t >= AFTER_T) { b.dead = true; blast(S, b); ev(S, { t: 'ring', x: b.tx, y: b.ty, col: '#ff6a3a', life: 0.35, rad: b.splash, fill: true }); }
     }
   }
   S.shots = S.shots.filter(b => !b.dead);
@@ -705,7 +746,7 @@ function step(S, dt) {
 }
 
 // ================= 자동 궁극 무기 =================
-// 보석으로 열면 충전(cd초)될 때마다 저절로 발동. 피해는 전체 포탑의 초당 피해(전투력)에 비례해서 끝까지 쓸모 있어요
+// 보석으로 열면 충전(cd초)될 때마다 저절로 발동. 피해는 전체 포탑의 각성 전 초당 피해에 비례해서 끝까지 쓸모 있어요
 const ULTS = [
   { id: 'bolt', name: '연쇄 번개', desc: '적 여럿에게 번개가 이어져요', cd: 10 },
   { id: 'hole', name: '블랙홀', desc: '모여 있는 적을 한곳으로 빨아들여요', cd: 24 },
@@ -740,7 +781,7 @@ function ultStats(i, lv) {
     default: return { dur: 8 + 0.8 * (lv - 1), gold: 2 + 0.1 * (lv - 1) };
   }
 }
-function totalDps(S) { let p = 0; for (const u of S.units) p += unitStats(S, u).dps; return p; }
+function totalDps(S) { let p = 0; for (const u of S.units) p += unitStats(S, u).base; return p; }
 function loopDiff(a, b) { return ((a - b) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2; }   // 궤도에서 b→a 가까운 쪽 거리
 function fireUlt(S, i) {
   // 현상금 몬스터는 다른 적이 없을 때만 겨눠요
@@ -810,6 +851,7 @@ function runData(S) {
     units: S.units.map(u => u.star ? { type: u.type, tier: u.tier, c: u.c, r: u.r, star: u.star } : { type: u.type, tier: u.tier, c: u.c, r: u.r }),
     ups: S.ups, res: S.res, bossFirst: S.bossFirst, pity: S.pity, ended: S.ended, playT: S.playT, nTypes: TYPES.length,
     goal: S.goal, picks: S.picks, pickCd: S.pickCd, hunt: S.hunt, fixedRange: true,
+    cores: S.cores, awake: S.awake,
   };
 }
 // 모든 난이도가 함께 쓰는 것: 유물, 행운석, 궁극 무기
@@ -848,6 +890,8 @@ function loadRun(S, o) {
   for (const k in RES_MAX) S.res[k] = Math.min(RES_MAX[k], num(r[k], 0) | 0);
   S.bossFirst = {};
   if (isObj(o.bossFirst)) for (const k in o.bossFirst) if (o.bossFirst[k] === true) S.bossFirst[k] = true;
+  S.awake = TYPES.map((_, i) => int(Array.isArray(o.awake) ? o.awake[i] : 0, AWAKE_MAX));
+  S.cores = int(o.cores, 99);
   S.goal = RECIPES[o.goal] && !exaltOf(S, o.goal) ? o.goal : -1;
   S.picks = Array.isArray(o.picks) ? o.picks.filter(p => Array.isArray(p) && p.length === 3 && p.every(goodCard)) : [];
   S.pickCd = Math.min(PICK_GAP, num(o.pickCd, 0));
@@ -870,6 +914,8 @@ function loadSave(str) {
     if (!o || o.v !== 1 || !goodRun(o)) return newState();
     const S = newState();
     loadShared(S, o); loadRun(S, o); S.events = [];
+    // 이미 100웨이브를 깬 난이도의 다음 난이도는 열려 있어요 (나중에 난이도가 늘어난 경우)
+    DIFFS.forEach((_, d) => { const run = d === S.diff ? S : S.runs[d]; if (run && run.ended === true) S.open = Math.max(S.open, Math.min(d + 1, DIFFS.length - 1)); });
     // 궁극 무기가 생기기 전 저장: 이미 잡은 보스의 늘어난 보석(차액)을 한 번 채워 줘요
     if (!Array.isArray(o.ults)) for (const k in S.bossFirst) S.gems += 5 + Math.ceil(+k / 2) || 0;
     // 유물이 생기기 전 저장: 이미 잡은 보스의 유물 상자와 행운석, 이미 본 엔딩의 다음 난이도를 채워 줘요
@@ -903,9 +949,10 @@ const API = {
   unitStats, rangeOf, reaches, room, openCells, unitsAt, moveUnit, STACK, MAX_UNITS, SPD_MAX, RES_MAX, upCost, upgrade, resCost, research, MAX_SPEED, damageEnemy: damage,
   setAtkCost(b, g) { ATK_BASE = b; ATK_GROW = g; }, addUnit, autoMerge, SUMMON_COST, SUMMON10_COST, ODDS, rollTier, summon,
   gemChance, oddsOf, MYTH, EXALT, DIFFS, switchDiff, RELICS, RELIC_MAX, openBoxes, relic,
+  AWAKES, AWAKE_MAX, get AWAKE_MUL() { return AWAKE_MUL; }, coresOf, canAwaken, awaken, diffHp,
   EXALTS, RECIPES, STAR_MAX, STAR_UP, exaltOf, setGoal, materials, canExalt, exalt, canStar, addStar,
   GAMBLES, FAIL_UP, gambleOdds, gamble, BOUNTY_STONES, bountyOf, bountyState, rollCards, pickCard,
-  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; if (o.bhp) BOUNTY_HP = o.bhp; if (o.diff) o.diff.forEach((h, i) => { DIFFS[i].hp = h; }); },
+  setRng(f) { rng = f; }, tune(o) { if (o.hp) HP_GROWTH = o.hp; if (o.gold) GOLD_GROWTH = o.gold; if (o.atk) ATK_MUL = o.atk; if (o.gem != null) GEM_BASE = o.gem; if (o.cost) ATK_GROW = o.cost; if (o.bhp) BOUNTY_HP = o.bhp; if (o.awk) AWAKE_MUL = o.awk; if (o.last) Object.assign(DIFFS[4], o.last); if (o.diff) o.diff.forEach((h, i) => { DIFFS[i].hp = h; }); },
 };
 root.IDLE = API;
 if (typeof module !== 'undefined') module.exports = API;
